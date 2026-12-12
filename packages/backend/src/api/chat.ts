@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { authenticateToken, type AuthenticatedRequest } from './middleware/auth';
 import { runWorkflow } from '../rag/workflow';
+import { deduplicateCitations } from '../rag/nodes';
 import { prisma } from '../services/prisma';
 import type { Citation } from '../rag/state';
 
@@ -42,15 +43,9 @@ chatRouter.post('/', async (req: AuthenticatedRequest, res: Response) => {
     const result = await runWorkflow(question, allowWebFallback);
     const latencyMs = Date.now() - startTime;
 
-    // Deduplicate citations by ID or source+excerpt key before persisting
+    // Deduplicate citations by resource identity (source/url + content), ignoring vector chunk IDs
     const rawCitations: Citation[] = result.sourceType === 'web' ? result.webResults : result.documents;
-    const seen = new Set<string>();
-    const citations = rawCitations.filter((c) => {
-      const key = c.id || `${c.source}::${c.excerpt.slice(0, 60)}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+    const citations = deduplicateCitations(rawCitations, true);
 
     // For non-retrieval intents (greeting, chat), store empty citations
     const finalCitations = (result.intent === 'greeting' || result.intent === 'general_conversation')

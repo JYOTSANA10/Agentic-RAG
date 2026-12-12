@@ -25,10 +25,10 @@ vi.mock('../services/tavily', () => ({
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
-import { generatorNode, fallbackNode } from './rag/nodes';
-import { afterGenerate, afterGrade } from './rag/workflow';
-import { createInitialState } from './rag/state';
-import type { Citation } from './rag/state';
+import { generatorNode, fallbackNode, deduplicateCitations } from '../rag/nodes';
+import { afterGenerate, afterGrade } from '../rag/workflow';
+import { createInitialState } from '../rag/state';
+import type { Citation } from '../rag/state';
 import { getChatModel } from '../services/openai';
 import { computeContentHash } from '../services/ingestion';
 
@@ -61,6 +61,35 @@ describe('Citation Deduplication in Generator', () => {
     const result = await generatorNode(state);
     const docs = result.documents ?? [];
     expect(docs.length).toBe(1);
+  });
+
+  it('deduplicates citations with different vector IDs when source+excerpt match', async () => {
+    const baseExcerpt = 'Employees may work remotely up to two days per week with manager approval.';
+    const state = {
+      ...createInitialState('remote work'),
+      sourceType: 'internal' as const,
+      documents: [
+        { id: 'handbook.pdf_0_aaa11111', source: 'Sample_Company_Handbook.pdf', excerpt: baseExcerpt, score: 0.59 },
+        { id: 'handbook.pdf_0_bbb22222', source: 'Sample_Company_Handbook.pdf', excerpt: baseExcerpt, score: 0.59 },
+      ],
+    };
+    const result = await generatorNode(state);
+    const docs = result.documents ?? [];
+    expect(docs.length).toBe(1);
+  });
+
+  it('merges distinct excerpts from the same resource when byResource=true', () => {
+    const deduped = deduplicateCitations(
+      [
+        { id: 'c1', source: 'Sample_Company_Handbook.pdf', excerpt: 'Earned leave policy.', score: 0.65 },
+        { id: 'c2', source: 'Sample_Company_Handbook.pdf', excerpt: 'Sick leave policy.', score: 0.72 },
+      ],
+      true,
+    );
+    expect(deduped).toHaveLength(1);
+    expect(deduped[0].score).toBe(0.72);
+    expect(deduped[0].excerpt).toContain('Earned leave policy.');
+    expect(deduped[0].excerpt).toContain('Sick leave policy.');
   });
 
   it('returns empty documents when sourceType is none', async () => {

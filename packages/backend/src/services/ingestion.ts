@@ -1,7 +1,6 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { v4 as uuidv4 } from 'uuid';
 import { upsertChunks } from './pinecone';
 
 export async function extractText(filePath: string, originalName: string): Promise<string> {
@@ -64,7 +63,7 @@ export async function ingestDocument(
 
   await upsertChunks(
     chunks.map((chunk, i) => ({
-      id: `${source}_${i}_${uuidv4().slice(0, 8)}`,
+      id: `${source}_${contentHash.slice(0, 12)}_${i}`,
       text: chunk,
       metadata: {
         source: originalName,

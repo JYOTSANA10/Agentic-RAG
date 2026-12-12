@@ -139,6 +139,58 @@ export async function routerNode(state: AgentState): Promise<Partial<AgentState>
   };
 }
 
+/**
+ * Deduplicate citations ignoring vector chunk IDs so identical content from
+ * duplicate Pinecone vectors is always collapsed. When `byResource` is true,
+ * multiple excerpts from the same document/URL are merged into one resource card.
+ */
+export function deduplicateCitations(citations: Citation[], byResource = false): Citation[] {
+  const chunkMap = new Map<string, Citation>();
+
+  for (const c of citations) {
+    const normSource = (c.source || '').trim().toLowerCase();
+    const normExcerpt = (c.excerpt || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const normUrl = (c.url || '').trim().toLowerCase();
+    const chunkKey = normUrl ? `${normUrl}::${normExcerpt}` : `${normSource}::${normExcerpt}`;
+
+    const existing = chunkMap.get(chunkKey);
+    if (!existing || (c.score ?? 0) > (existing.score ?? 0)) {
+      chunkMap.set(chunkKey, c);
+    }
+  }
+
+  const uniqueChunks = Array.from(chunkMap.values());
+  if (!byResource) return uniqueChunks;
+
+  const resourceMap = new Map<string, Citation>();
+  for (const c of uniqueChunks) {
+    const resourceKey = (c.url || '').trim().toLowerCase() || (c.source || '').trim().toLowerCase();
+    const existing = resourceMap.get(resourceKey);
+    if (!existing) {
+      resourceMap.set(resourceKey, { ...c });
+      continue;
+    }
+
+    const existingNorm = existing.excerpt.replace(/\s+/g, ' ').trim().toLowerCase();
+    const currentNorm = c.excerpt.replace(/\s+/g, ' ').trim().toLowerCase();
+    const mergedScore = Math.max(existing.score ?? 0, c.score ?? 0);
+    const mergedExcerpt =
+      existingNorm.includes(currentNorm) || currentNorm.includes(existingNorm)
+        ? existing.excerpt.length >= c.excerpt.length
+          ? existing.excerpt
+          : c.excerpt
+        : `${existing.excerpt}\n\n${c.excerpt}`;
+
+    resourceMap.set(resourceKey, {
+      ...existing,
+      score: existing.score !== undefined || c.score !== undefined ? mergedScore : undefined,
+      excerpt: mergedExcerpt,
+    });
+  }
+
+  return Array.from(resourceMap.values());
+}
+
 // ── RETRIEVER ─────────────────────────────────────────────────────────────────
 export async function retrieverNode(state: AgentState): Promise<Partial<AgentState>> {
   const start = Date.now();
@@ -155,15 +207,11 @@ export async function retrieverNode(state: AgentState): Promise<Partial<AgentSta
     };
   }
 
-  // Deduplicate by chunk id
-  const seen = new Set<string>();
-  const documents: Citation[] = [];
-  for (const c of chunks) {
-    if (!seen.has(c.id)) {
-      seen.add(c.id);
-      documents.push({ id: c.id, source: c.source, excerpt: c.text, score: c.score });
-    }
-  }
+  // Deduplicate by both chunk id and normalized (source, text) so duplicate Pinecone vectors never pass through
+  const documents = deduplicateCitations(
+    chunks.map((c) => ({ id: c.id, source: c.source, excerpt: c.text, score: c.score })),
+    false,
+  );
 
   return {
     documents,
@@ -322,13 +370,8 @@ export async function generatorNode(state: AgentState): Promise<Partial<AgentSta
   const isWeb = state.sourceType === 'web';
   const citations = isWeb ? state.webResults : state.documents;
 
-  // Deduplicate citations by source for the prompt
-  const uniqueSources = new Map<string, Citation>();
-  for (const c of citations) {
-    const key = c.id || `${c.source}::${c.excerpt.slice(0, 50)}`;
-    if (!uniqueSources.has(key)) uniqueSources.set(key, c);
-  }
-  const dedupedCitations = Array.from(uniqueSources.values());
+  // Deduplicate citations by normalized content (ignoring vector IDs) for the prompt
+  const dedupedCitations = deduplicateCitations(citations, false);
   const context = dedupedCitations
     .map((c, i) => `[Source ${i + 1}: ${c.source}]\n${c.excerpt}`)
     .join('\n\n');
