@@ -41,7 +41,7 @@ export interface AgentState {
   rewriteCount: number;
 }
 
-export function createInitialState(question: string, allowWebFallback = true): AgentState {
+export function createInitialState(question: string, allowWebFallback = false): AgentState {
   return {
     question,
     intent: 'unknown',

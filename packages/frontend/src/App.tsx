@@ -1,3 +1,4 @@
+import Home from './pages/Home';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from './store/auth';
 import LoginPage from './pages/LoginPage';
@@ -26,9 +27,8 @@ export default function App() {
         <Route path="/chat" element={<PrivateRoute><ChatPage /></PrivateRoute>} />
         <Route path="/chat/:conversationId" element={<PrivateRoute><ChatPage /></PrivateRoute>} />
         <Route path="/admin" element={<AdminRoute><AdminPage /></AdminRoute>} />
-        <Route path="/" element={<Navigate to="/chat" replace />} />
+        <Route path="/" element={<Home />} />
       </Routes>
     </BrowserRouter>
   );
 }
-

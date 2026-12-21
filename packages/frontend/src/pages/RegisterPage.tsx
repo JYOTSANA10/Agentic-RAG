@@ -19,6 +19,8 @@ import BrandShowcasePanel from '../components/BrandShowcasePanel';
 export default function RegisterPage() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
+  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState('');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -33,7 +35,12 @@ export default function RegisterPage() {
     setError('');
     setLoading(true);
     try {
-      const { data } = await api.post('/auth/register', form);
+      if (!sent) {
+        await api.post('/auth/register/code', { email: form.email });
+        setSent(true);
+        return;
+      }
+      const { data } = await api.post('/auth/register', { ...form, code });
       setAuth(data.token, data.user);
       navigate('/chat');
     } catch (err: any) {
@@ -62,7 +69,7 @@ export default function RegisterPage() {
             </div>
             <div>
               <span className="font-bold text-white text-base block leading-tight">Sentinel IT Copilot</span>
-              <span className="text-[10px] font-mono text-cyan-400">Agentic RAG v2.0</span>
+              <span className="text-[10px] font-mono text-cyan-400">Employee support</span>
             </div>
           </div>
 
@@ -75,7 +82,7 @@ export default function RegisterPage() {
               </div>
               <h2 className="text-2xl font-bold text-white tracking-tight">Create your account</h2>
               <p className="text-sm text-slate-400 mt-1">
-                Join the Enterprise IT Copilot workspace in seconds.
+                Verify your email to join this shared experimental workspace. Use sample information only.
               </p>
             </div>
 
@@ -87,6 +94,7 @@ export default function RegisterPage() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              <fieldset hidden={sent} disabled={sent} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1.5">Full Name</label>
                 <div className="relative">
@@ -144,6 +152,16 @@ export default function RegisterPage() {
                 </div>
               </div>
 
+              </fieldset>
+              {sent && <div className="space-y-3 text-sm">
+                <label htmlFor="otp">Enter the six-digit code sent to {form.email}. It expires in 10 minutes.</label>
+                <input id="otp" autoFocus required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
+                  className="w-full rounded-xl bg-slate-900 border border-slate-600 p-3 tracking-widest"
+                  value={code} onChange={e => setCode(e.target.value)} />
+                <button type="button" disabled={loading} className="text-cyan-300" onClick={() => { setSent(false); setCode(''); setError(''); }}>
+                  Edit email or request another code after 60 seconds
+                </button>
+              </div>}
               <button
                 type="submit"
                 disabled={loading}
@@ -152,11 +170,11 @@ export default function RegisterPage() {
                 {loading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Provisioning account...</span>
+                    <span>Please wait…</span>
                   </>
                 ) : (
                   <>
-                    <span>Create Account</span>
+                    <span>{sent ? 'Verify and create account' : 'Send verification code'}</span>
                     <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
                   </>
                 )}

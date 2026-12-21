@@ -21,7 +21,7 @@ documentsRouter.delete('/:id', async (req: AuthenticatedRequest, res: Response) 
     const docId = req.params.id as string;
     const doc = await prisma.document.findUnique({ where: { id: docId } });
     if (!doc) { res.status(404).json({ error: 'Document not found' }); return; }
-    await deleteChunksBySource(doc.originalName);
+    await deleteChunksBySource(doc);
     await prisma.document.delete({ where: { id: docId } });
     res.json({ message: 'Document and vectors deleted successfully' });
   } catch (err: any) {

@@ -1,5 +1,7 @@
 # 🚀 Deployment Guide — Enterprise IT Support Copilot
 
+For email registration configure `RESEND_API_KEY` and a verified `OTP_FROM` sender. Leave `OTP_LOCAL` disabled. Use one backend instance for pending codes and persist the SQLite directory. Set a unique JWT secret and supply private admin credentials for initial setup. Back up existing data before running `npm run db:push` from packages/backend. The shared knowledge base is for sample documents only.
+
 This guide outlines how to deploy the **Enterprise IT Support Copilot** to live production environments.
 
 ---
@@ -34,7 +36,7 @@ Render provides free hosting for web services and natively supports Node.js mono
    - Connect your GitHub repository.
    - Choose **Docker** as the Environment (Render detects `Dockerfile` automatically) OR **Node**:
      - **Build Command:** `npm install && npm run build`
-     - **Start Command:** `cd packages/backend && npx prisma db push && node dist/index.js`
+     - **Start Command:** `cd packages/backend && npm run db:push && node dist/index.js`
 
 3. **Configure Environment Variables:**
    Under **Environment Variables**, add:
@@ -98,11 +100,10 @@ To spin up the entire application in a containerized environment with persistent
    Connect via Render Shell / SSH and run:
    ```bash
    cd packages/backend
-   ADMIN_EMAIL=admin@company.com ADMIN_PASSWORD=AdminPassword123! node scripts/create-admin.mjs
+   node scripts/create-admin.mjs
    ```
 
 3. **Upload IT Knowledge Base:**
    - Log in at `https://<your-live-domain>/login` with your admin account.
    - Go to `/admin` and upload company runbooks/handbooks (PDF, TXT, DOCX).
    - Test questions in `/chat`!
-

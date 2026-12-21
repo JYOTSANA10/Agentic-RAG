@@ -67,6 +67,11 @@ ingestRouter.post('/', authenticateToken, requireAdmin, upload.single('file'), a
     // No duplicate — proceed with full ingestion (vectors + DB record)
     const { chunkCount } = await ingestDocument(req.file.path, req.file.originalname, req.userId!);
 
+    if (!chunkCount) {
+      fs.unlinkSync(req.file.path);
+      res.status(422).json({ error: 'No indexable text. Upload a longer document with selectable text.' });
+      return;
+    }
     const doc = await prisma.document.create({
       data: {
         filename: req.file.filename,

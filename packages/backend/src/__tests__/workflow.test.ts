@@ -30,9 +30,9 @@ vi.mock('../services/tavily', () => ({
   searchWeb: vi.fn(async () => mockTavilyResults),
 }));
 
-import { graderNode, retrieverNode, rewriterNode, webSearchNode } from './rag/nodes';
-import { createInitialState, type AgentState } from './rag/state';
-import * as workflowModule from './rag/workflow';
+import { graderNode, retrieverNode, rewriterNode, webSearchNode } from '../rag/nodes';
+import { createInitialState, type AgentState } from '../rag/state';
+import * as workflowModule from '../rag/workflow';
 
 // ── Evidence Grader ───────────────────────────────────────────────────────────
 describe('Evidence Grader', () => {
@@ -156,7 +156,7 @@ describe('Web Search Node', () => {
   it('handles Tavily error gracefully', async () => {
     const { searchWeb } = await import('../services/tavily');
     vi.mocked(searchWeb).mockRejectedValueOnce(new Error('Tavily rate limit'));
-    const state = createInitialState('Microsoft Teams outage');
+    const state = createInitialState('Microsoft Teams outage', true);
     const result = await webSearchNode(state);
     expect(result.webResults).toHaveLength(0);
     expect(result.trace![0].status).toBe('error');
@@ -167,7 +167,7 @@ describe('Web Search Node', () => {
     vi.mocked(searchWeb).mockResolvedValueOnce([
       { title: 'Teams Status', content: 'Teams is experiencing issues.', url: 'https://status.microsoft.com', score: 0.9 },
     ]);
-    const state = createInitialState('Microsoft Teams outage');
+    const state = createInitialState('Microsoft Teams outage', true);
     const result = await webSearchNode(state);
     expect(result.webResults).toHaveLength(1);
     expect(result.webResults![0].url).toBe('https://status.microsoft.com');
@@ -177,7 +177,7 @@ describe('Web Search Node', () => {
   it('handles Tavily returning no results', async () => {
     const { searchWeb } = await import('../services/tavily');
     vi.mocked(searchWeb).mockResolvedValueOnce([]);
-    const state = createInitialState('some query');
+    const state = createInitialState('Slack status', true);
     const result = await webSearchNode(state);
     expect(result.webResults).toHaveLength(0);
   });

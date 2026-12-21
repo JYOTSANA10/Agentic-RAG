@@ -1,3 +1,4 @@
+import { current } from './runtime';
 interface TavilyResult {
   title: string;
   url: string;
@@ -13,7 +14,7 @@ export async function searchWeb(
   if (!apiKey) throw new Error('TAVILY_API_KEY is not set');
 
   const response = await fetch('https://api.tavily.com/search', {
-    method: 'POST',
+    method: 'POST', signal: current.getStore()?.signal ?? AbortSignal.timeout(8000),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       api_key: apiKey,
@@ -34,4 +35,3 @@ export async function searchWeb(
     score: r.score,
   }));
 }
-

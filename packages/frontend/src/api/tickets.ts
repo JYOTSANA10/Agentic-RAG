@@ -2,6 +2,9 @@ import api from './client';
 
 export interface Ticket {
   id: string;
+  messageId?: string;
+  resolution?: string;
+  assignee?: string | null;
   ticketRef: string;
   question?: string;
   description?: string;
@@ -11,6 +14,7 @@ export interface Ticket {
 }
 
 export interface CreateTicketRequest {
+  messageId: string;
   question: string;
   description: string;
   priority: 'P1' | 'P2' | 'P3' | 'P4';

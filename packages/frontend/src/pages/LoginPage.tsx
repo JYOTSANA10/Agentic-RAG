@@ -58,7 +58,7 @@ export default function LoginPage() {
             </div>
             <div>
               <span className="font-bold text-white text-base block leading-tight">Sentinel IT Copilot</span>
-              <span className="text-[10px] font-mono text-cyan-400">Agentic RAG v2.0</span>
+              <span className="text-[10px] font-mono text-cyan-400">Employee support</span>
             </div>
           </div>
 

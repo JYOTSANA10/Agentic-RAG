@@ -21,6 +21,9 @@ model User {
 
 model Ticket {
   id          String   @id @default(uuid())
+  messageId   String?  @unique
+  assignee    String?
+  resolution  String?
   ticketRef   String   @unique  // INC-XXXXXX format
   userId      String
   question    String
@@ -49,6 +52,10 @@ model Message {
   content        String
   sourceType     String?
   citations      String?
+  feedback       String?
+  intent         String?
+  needsEscalation Boolean @default(false)
+  escalationPriority String?
   traceSteps     String?
   createdAt      DateTime     @default(now())
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
@@ -72,10 +79,10 @@ model AuditLog {
   question     String
   sourceType   String
   latencyMs    Int
+  modelCalls   Int      @default(0)
   inputTokens  Int      @default(0)
   outputTokens Int      @default(0)
   retriesUsed  Int      @default(0)
   createdAt    DateTime @default(now())
   user         User?    @relation(fields: [userId], references: [id])
 }
-

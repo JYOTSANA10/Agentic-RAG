@@ -1,3 +1,4 @@
+import { current } from '../services/runtime';
 import { StateGraph, END } from '@langchain/langgraph';
 import { createInitialState, type AgentState } from './state';
 import {
@@ -23,7 +24,7 @@ export function afterIntent(state: AgentState): string {
     return 'direct_response';
   }
   if (intent === 'external_information') {
-    return 'web_search';
+    return state.allowWebFallback ? 'web_search' : 'fallback';
   }
   // it_support, company_policy, technical_troubleshooting → router → retrieve
   return 'router';
@@ -44,10 +45,7 @@ export function afterWebGrade(state: AgentState): string {
   return state.grade === 'sufficient' ? 'generate' : 'fallback';
 }
 
-/** After generating an answer: check if escalation needed for IT issues.
- *  Task 1 fix: use evidence absence (no docs AND no webResults) rather than
- *  sourceType === 'none', because generatorNode always upgrades sourceType to
- *  'internal' even when no good evidence was found. */
+/** Offer a priority check when an IT answer lacks verified evidence. */
 export function afterGenerate(state: AgentState): string {
   const hasNoEvidence = state.documents.length === 0 && state.webResults.length === 0;
   if (
@@ -61,7 +59,7 @@ export function afterGenerate(state: AgentState): string {
 
 // ── Build + compile the graph ─────────────────────────────────────────────────
 
-export async function runWorkflow(question: string, allowWebFallback = true): Promise<AgentState> {
+export async function runWorkflow(question: string, allowWebFallback = false): Promise<AgentState> {
   const graph: any = new (StateGraph as any)({
     channels: {
       question:            { value: (_x: string,  y: string)  => y ?? _x, default: () => '' },
@@ -100,6 +98,7 @@ export async function runWorkflow(question: string, allowWebFallback = true): Pr
   // Intent → route decision
   graph.addConditionalEdges('classify_intent', afterIntent, {
     direct_response: 'direct_response',
+    fallback: 'fallback',
     router: 'router',
     web_search: 'web_search',
   });
@@ -137,6 +136,6 @@ export async function runWorkflow(question: string, allowWebFallback = true): Pr
   graph.addEdge('fallback', END);
 
   const compiled = graph.compile();
-  const result = await compiled.invoke(createInitialState(question, allowWebFallback));
+  const result = await compiled.invoke(createInitialState(question, allowWebFallback), { signal: current.getStore()?.signal });
   return result as AgentState;
 }

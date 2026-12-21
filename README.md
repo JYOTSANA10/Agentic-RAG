@@ -183,8 +183,11 @@ JWT_SECRET=your_jwt_secret_minimum_32_characters_long
 ADMIN_API_KEY=your_admin_api_key_secret_here
 
 # ── Auto Admin Setup (used by scripts/create-admin.mjs) ───────────────────────
-ADMIN_EMAIL=admin@company.com
-ADMIN_PASSWORD=AdminPassword123!
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+RESEND_API_KEY=
+OTP_FROM=
+OTP_LOCAL=false
 ADMIN_NAME=IT Admin
 
 # ── Server Configuration ──────────────────────────────────────────────────────
@@ -217,11 +220,19 @@ cp .env.example packages/backend/.env
 # Edit packages/backend/.env with your API keys
 ```
 
+### Registration and demo
+
+Open the home page for a scripted demo. It uses no account, model calls, database writes or private documents. The signed-in workspace shares the same guides across all registered users. Use fictional material only.
+
+For local testing set `NODE_ENV=development` and `OTP_LOCAL=true` in `packages/backend/.env`. Read the code in the backend terminal. Keep this mode off on shared deployments. For email delivery configure `RESEND_API_KEY` and a verified sender in `OTP_FROM`. Missing delivery configuration blocks new registrations. Existing accounts still sign in with passwords. Codes expire after ten minutes, five attempts, a resend or a server restart. Wait one minute to resend. Pending codes live on one server.
+
+Set a new random `JWT_SECRET`. Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for an optional new admin. The bootstrap script leaves existing accounts and passwords unchanged. Back up the SQLite database before upgrading.
+
 ### 4. Push Database Schema & Create Admin
 ```bash
 cd packages/backend
-npx prisma db push
-ADMIN_EMAIL=admin@company.com ADMIN_PASSWORD=AdminPassword123! node scripts/create-admin.mjs
+npm run db:push
+node scripts/create-admin.mjs
 cd ../..
 ```
 
@@ -253,7 +264,8 @@ The application will be live at `http://localhost:3001`.
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/auth/register` | Public | Register new user account (`email`, `password`, `name`). Returns JWT & profile. |
+| `POST` | `/api/auth/register/code` | Public | Request a code for an email address. |
+| `POST` | `/api/auth/register` | Public | Submit email, code, name and password to create an account and receive a session. |
 | `POST` | `/api/auth/login` | Public | Authenticate user credentials. Returns JWT token. |
 | `GET` | `/api/auth/me` | Authenticated | Retrieve profile details of currently logged-in user. |
 
@@ -262,7 +274,8 @@ The application will be live at `http://localhost:3001`.
 
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/chat` | Authenticated | Execute agentic RAG query (`question`, optional `conversationId`, `allowWebFallback`). Returns answer, citations, trace steps, and escalation flags. |
+| `POST` | `/api/chat` | Authenticated | Execute agentic RAG query (`question`, optional `conversationId`, `allowWebFallback`). Web search defaults off. Request application/x-ndjson for live progress and verified answer segments. Traces are admin-only. |
+| `PATCH` | `/api/chat/messages/:id/feedback` | Owner | Submit helpful or unhelpful. |
 | `GET` | `/api/chat/conversations` | Authenticated | List previous conversations for the authenticated user (paginated, latest 50). |
 | `GET` | `/api/chat/conversations/:id` | Authenticated | Retrieve full conversation thread with stored message history, citations, and traces. |
 
@@ -282,8 +295,10 @@ The application will be live at `http://localhost:3001`.
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/tickets` | Authenticated | Create an IT ticket (`question`, `description`, `priority`: `P1`–`P4`). Auto-generates unique `INC-XXXXXX` reference. |
 | `GET` | `/api/tickets` | Authenticated | List paginated tickets submitted by the authenticated user. |
+| `POST` | `/api/tickets/draft` | Owner | Summarize recent employee messages up to messageId for review. |
+| `GET` | `/api/tickets/queue/all` | Admin | List tickets and eligible administrators. |
 | `GET` | `/api/tickets/:id` | Owner / Admin | Retrieve full ticket record including status, priority, and timestamps. |
-| `PATCH` | `/api/tickets/:id/status` | Admin only | Update ticket status (`open`, `in_progress`, `resolved`). |
+| `PATCH` | `/api/tickets/:id/status` | Admin only | Update status and assignee. A resolution note is required when resolving. |
 
 ### System & Audit Endpoints
 *General API rate limited: 100 requests per minute*
@@ -320,6 +335,7 @@ npx tsc --noEmit
 
 - `workflow.test.ts`: Evidence Grader, Retriever, Query Rewriter, Web Search, and RAG Workflow Conditional Routing (`afterGrade`, `afterWebGrade`).
 - `intentClassifier.test.ts`: Keyword fast-path greetings, LLM intent triage, trace step verification, and AgentState defaults.
+- `journey.test.ts` exercises OTP, streaming chat, feedback, access rules, deduplication and ticket resolution on temporary SQLite with simulated providers. See the [50 manual evaluation cases](SENTINEL_EVAL.md).
 - `citations.test.ts`: Citation deduplication, grounded citations extraction (`SOURCES_USED`), hallucination prevention, and fallback escalation.
 - `tickets.test.ts`: Unique `INC-XXXXXX` ticket reference generation, collision-retry handling, priority validation (`P1`–`P4`), and ticket API handlers.
 - `auth.test.ts`: `authenticateToken` 401 status checks on missing tokens, expired tokens, non-existent database users, and `requireAdmin` 403 authorization.

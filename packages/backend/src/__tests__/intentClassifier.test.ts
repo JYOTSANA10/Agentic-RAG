@@ -27,8 +27,8 @@ vi.mock('../services/tavily', () => ({
   searchWeb: vi.fn(async () => []),
 }));
 
-import { intentClassifierNode } from './rag/nodes';
-import { createInitialState } from './rag/state';
+import { intentClassifierNode } from '../rag/nodes';
+import { createInitialState } from '../rag/state';
 
 describe('Intent Classifier — Keyword Fast-Path', () => {
   it('classifies "hello" as greeting', async () => {
@@ -137,7 +137,7 @@ describe('State defaults', () => {
     const state = createInitialState('test question');
     expect(state.intent).toBe('unknown');
     expect(state.retriesLeft).toBe(1);
-    expect(state.allowWebFallback).toBe(true);
+    expect(state.allowWebFallback).toBe(false);
     expect(state.needsEscalation).toBe(false);
     expect(state.escalationPriority).toBeNull();
     expect(state.documents).toHaveLength(0);

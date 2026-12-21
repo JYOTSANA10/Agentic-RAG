@@ -156,8 +156,9 @@ export default function TicketsModal({ open, onClose, tickets, loading }: Ticket
                       })}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-200 font-medium leading-relaxed line-clamp-2">
+                  <p className="text-xs text-slate-200 font-medium leading-relaxed break-words">
                     {t.question}
+                    {t.resolution && <span className="block mt-2 text-emerald-300 break-words">Resolution · {t.resolution}</span>}
                   </p>
                 </div>
               );

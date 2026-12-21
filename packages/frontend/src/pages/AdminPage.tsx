@@ -1,3 +1,4 @@
+import TicketQueue from '../components/TicketQueue';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -27,7 +28,7 @@ import {
   type AuditLog,
 } from '../api/admin';
 
-type Tab = 'documents' | 'audit';
+type Tab = 'tickets' | 'documents' | 'audit';
 type SourceFilter = 'all' | 'internal' | 'web' | 'none';
 
 const formatBytes = (b: number) =>
@@ -51,6 +52,7 @@ export default function AdminPage() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('documents');
   const [docs, setDocs] = useState<Document[]>([]);
+  const [ratings, setRatings] = useState({ helpful: 0, unhelpful: 0 });
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [logPages, setLogPages] = useState(1);
   const [logPage, setLogPage] = useState(1);
@@ -77,6 +79,7 @@ export default function AdminPage() {
         getAuditLogs(logPage),
       ]);
       setDocs(docsData);
+      setRatings({ helpful: logsData.helpful, unhelpful: logsData.unhelpful });
       setLogs(logsData.logs);
       setLogPages(logsData.pages);
       setLogTotal(logsData.total);
@@ -96,6 +99,7 @@ export default function AdminPage() {
     if (tab === 'audit') {
       getAuditLogs(logPage)
         .then((d) => {
+          setRatings({ helpful: d.helpful, unhelpful: d.unhelpful });
           setLogs(d.logs);
           setLogPages(d.pages);
           setLogTotal(d.total);
@@ -274,10 +278,11 @@ export default function AdminPage() {
 
         {/* Segmented Tabs */}
         <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="inline-flex gap-1 bg-slate-900/80 border border-slate-800 rounded-xl p-1">
+          <div className="inline-flex flex-wrap gap-1 bg-slate-900/80 border border-slate-800 rounded-xl p-1">
             {(
               [
                 { id: 'documents', label: `Knowledge Base (${docs.length})` },
+                { id: 'tickets', label: 'IT tickets' },
                 { id: 'audit', label: `Query Audit Log (${logTotal})` },
               ] as { id: Tab; label: string }[]
             ).map((t) => (
@@ -314,6 +319,7 @@ export default function AdminPage() {
           )}
         </div>
 
+        {tab === 'tickets' && <TicketQueue />}
         {/* Documents Tab */}
         {tab === 'documents' && (
           <div className="space-y-5">
@@ -443,6 +449,7 @@ export default function AdminPage() {
         {tab === 'audit' && (
           <div className="space-y-4">
             <div className="space-y-2.5">
+              <p className="text-sm text-slate-300 my-4">All answer ratings · {ratings.helpful} helpful · {ratings.unhelpful} unhelpful</p>
               {filteredLogs.length === 0 ? (
                 <div className="glass-card rounded-2xl py-12 text-center">
                   <Cpu className="w-8 h-8 text-slate-600 mx-auto mb-2" />
@@ -480,7 +487,7 @@ export default function AdminPage() {
                         {l.user && <span className="text-slate-300">{l.user.name}</span>}
                         <span className={`flex items-center gap-1 ${latencyColor}`}>
                           <Clock className="w-3 h-3" />
-                          {l.latencyMs}ms
+                          {l.latencyMs}ms · {l.modelCalls} calls · {l.inputTokens + l.outputTokens} tokens
                         </span>
                         {l.retriesUsed > 0 && (
                           <span className="px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-400/25">

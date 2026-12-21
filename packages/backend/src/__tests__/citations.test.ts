@@ -6,10 +6,11 @@ import { describe, it, expect, vi } from 'vitest';
 vi.mock('../services/openai', () => ({
   getChatModel: vi.fn(() => ({
     invoke: vi.fn(async (prompt: string) => {
-      if (prompt.includes('salary') || prompt.includes('Wi-Fi password')) {
+      if (prompt.includes('Verify citations')) return { content: 'YES' };
+      if (/Question: .*?(salary|Wi-Fi password)/i.test(prompt)) {
         return { content: "I don't have that information in the company knowledge base. Please contact HR or IT directly." };
       }
-      return { content: 'Based on company policy, here is the answer.' };
+      return { content: 'Based on company policy, here is the answer. [1]\nSOURCES_USED: 1' };
     }),
   })),
 }));
@@ -146,7 +147,7 @@ describe('Hallucination Prevention', () => {
 describe('Citation Grounding (SOURCES_USED)', () => {
   it('filters out uncited sources when SOURCES_USED is provided', async () => {
     const mockInvoke = vi.fn().mockResolvedValue({
-      content: 'Here is the response using document 1.\nSOURCES_USED: 1',
+      content: 'Here is the response using document 1. [1]\nSOURCES_USED: 1',
     });
     vi.mocked(getChatModel).mockReturnValueOnce({ invoke: mockInvoke } as any);
 
@@ -162,7 +163,7 @@ describe('Citation Grounding (SOURCES_USED)', () => {
     expect(result.documents).toHaveLength(1);
     expect(result.documents![0].id).toBe('chunk-1');
     expect(result.answer).not.toContain('SOURCES_USED');
-    expect(result.answer).toBe('Here is the response using document 1.');
+    expect(result.answer).toBe('Here is the response using document 1. [1]');
   });
 
   it('returns empty citations when SOURCES_USED: none', async () => {
@@ -180,7 +181,8 @@ describe('Citation Grounding (SOURCES_USED)', () => {
 
     const result = await generatorNode(state);
     expect(result.documents).toHaveLength(0);
-    expect(result.answer).toBe('I could not find anything useful.');
+    expect(result.answer).toContain('verified information');
+    expect(result.sourceType).toBe('none');
   });
 });
 

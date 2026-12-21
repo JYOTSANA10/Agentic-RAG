@@ -1,3 +1,5 @@
+import { getChatModel } from '../services/openai';
+import { redact } from '../services/runtime';
 import { Router, Response } from 'express';
 import { z } from 'zod';
 import { authenticateToken, requireAdmin, type AuthenticatedRequest } from './middleware/auth';
@@ -7,12 +9,15 @@ export const ticketsRouter = Router();
 ticketsRouter.use(authenticateToken);
 
 const CreateTicketSchema = z.object({
-  question: z.string().min(1).max(2000),
-  description: z.string().min(1).max(5000),
+  messageId: z.string().uuid().optional(),
+  question: z.string().trim().min(1).max(2000),
+  description: z.string().trim().min(1).max(5000),
   priority: z.enum(['P1', 'P2', 'P3', 'P4']),
 });
 
 const UpdateStatusSchema = z.object({
+  assignee: z.string().uuid().nullable().optional(),
+  resolution: z.string().trim().max(2000).optional(),
   status: z.enum(['open', 'in_progress', 'resolved']),
 });
 
@@ -30,14 +35,23 @@ async function generateUniqueTicketRef(): Promise<string> {
 // POST /api/tickets — create a ticket (any authenticated user)
 ticketsRouter.post('/', async (req: AuthenticatedRequest, res: Response) => {
   try {
-    const { question, description, priority } = CreateTicketSchema.parse(req.body);
+    const { question, description, priority, messageId } = CreateTicketSchema.parse(req.body);
     const userId = req.userId!;
 
+    if (messageId) {
+      const message = await prisma.message.findFirst({ where: {
+        id: messageId, role: 'assistant', conversation: { userId },
+      } });
+      if (!message) { res.sendStatus(404); return; }
+      const existing = await prisma.ticket.findUnique({ where: { messageId } });
+      if (existing) { res.json({ ticket: existing }); return; }
+    }
     const ticketRef = await generateUniqueTicketRef();
-    const ticket = await prisma.ticket.create({
-      data: { ticketRef, userId, question, description, priority },
-      select: { id: true, ticketRef: true, priority: true, status: true, createdAt: true },
-    });
+    const data = { ticketRef, userId, messageId, question: redact(question), description: redact(description), priority };
+    const select = { id: true, ticketRef: true, priority: true, status: true, createdAt: true };
+    const ticket = messageId
+      ? await prisma.ticket.upsert({ where: { messageId }, create: data, update: {}, select })
+      : await prisma.ticket.create({ data, select });
 
     res.status(201).json({ ticket });
   } catch (err: any) {
@@ -64,7 +78,7 @@ ticketsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
-        select: { id: true, ticketRef: true, question: true, priority: true, status: true, createdAt: true, updatedAt: true },
+        select: { id: true, ticketRef: true, resolution: true, messageId: true, question: true, priority: true, status: true, createdAt: true, updatedAt: true },
       }),
       prisma.ticket.count({ where: { userId } }),
     ]);
@@ -76,7 +90,34 @@ ticketsRouter.get('/', async (req: AuthenticatedRequest, res: Response) => {
   }
 });
 
-// GET /api/tickets/:id — get single ticket (only owner or admin)
+// Shared support queue for administrators.
+ticketsRouter.get('/queue/all', requireAdmin, async (_req, res) => {
+  try {
+    const [tickets, agents] = await Promise.all([
+      prisma.ticket.findMany({ orderBy: { updatedAt: 'desc' }, include: { user: { select: { name: true } } } }),
+      prisma.user.findMany({ where: { role: 'admin' }, select: { id: true, name: true } }),
+    ]);
+    res.json({ tickets, agents });
+  } catch { res.sendStatus(500); }
+});
+
+ticketsRouter.post('/draft', async (req: AuthenticatedRequest, res) => {
+  try {
+    const message = await prisma.message.findFirst({ where: {
+      id: String(req.body.messageId), role: 'assistant', conversation: { userId: req.userId! },
+    } });
+    if (!message) { res.sendStatus(404); return; }
+    const turns = await prisma.message.findMany({
+      where: { conversationId: message.conversationId, role: 'user', createdAt: { lte: message.createdAt } },
+      orderBy: { createdAt: 'desc' }, take: 4, select: { content: true },
+    });
+    const facts = turns.reverse().map(t => redact(t.content.slice(0, 500)));
+    const summary = await getChatModel(0, 300).invoke(
+      'Write a short IT ticket for the latest issue. Include only relevant details and attempted steps explicitly reported by the employee. No speculation or advice. Plain text only.\n' + JSON.stringify(facts));
+    res.json({ description: redact(summary.content.slice(0, 4000)) });
+  } catch { res.sendStatus(503); }
+});
+
 ticketsRouter.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
   try {
     const ticketId = req.params.id as string;
@@ -104,7 +145,13 @@ ticketsRouter.get('/:id', async (req: AuthenticatedRequest, res: Response) => {
 ticketsRouter.patch('/:id/status', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const ticketId = req.params.id as string;
-    const { status } = UpdateStatusSchema.parse(req.body);
+    const { status, assignee, resolution } = UpdateStatusSchema.parse(req.body);
+    if (assignee && !await prisma.user.findFirst({ where: { id: assignee, role: 'admin' } })) {
+      res.status(400).json({ error: 'Choose an IT administrator.' }); return;
+    }
+    if (status === 'resolved' && !resolution) {
+      res.status(400).json({ error: 'Add a resolution note.' }); return;
+    }
 
     const existing = await prisma.ticket.findUnique({ where: { id: ticketId } });
     if (!existing) {
@@ -114,7 +161,7 @@ ticketsRouter.patch('/:id/status', requireAdmin, async (req: AuthenticatedReques
 
     const ticket = await prisma.ticket.update({
       where: { id: ticketId },
-      data: { status },
+      data: { status, assignee, resolution: status === 'resolved' ? redact(resolution!) : null },
       select: { id: true, ticketRef: true, priority: true, status: true, updatedAt: true },
     });
 

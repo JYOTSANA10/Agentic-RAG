@@ -1,170 +1,67 @@
+import api from '../../api/client';
 import { useState } from 'react';
 import {
   Cpu,
   User,
-  Globe,
-  Database,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
   AlertTriangle,
   LifeBuoy,
   CheckCircle2,
   Copy,
   Check,
   Layers,
-  Tag,
   Ticket,
   Loader2,
   Clock,
-  FileText,
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
-import type { Message, Citation, TraceStep, IntentType } from '../../api/chat';
+import type { Message, TraceStep } from '../../api/chat';
 
-const INTENT_LABELS: Record<IntentType, { label: string; color: string }> = {
-  greeting:                { label: 'Greeting',        color: 'bg-sky-500/10 text-sky-300 border-sky-400/25' },
-  general_conversation:    { label: 'General Chat',    color: 'bg-purple-500/10 text-purple-300 border-purple-400/25' },
-  it_support:              { label: 'IT Support',      color: 'bg-cyan-500/10 text-cyan-300 border-cyan-400/25' },
-  company_policy:          { label: 'Company Policy',  color: 'bg-emerald-500/10 text-emerald-300 border-emerald-400/25' },
-  technical_troubleshooting: { label: 'Technical',     color: 'bg-orange-500/10 text-orange-300 border-orange-400/25' },
-  external_information:    { label: 'External Info',   color: 'bg-amber-500/10 text-amber-300 border-amber-400/25' },
-  unknown:                 { label: 'General',         color: 'bg-slate-500/10 text-slate-300 border-slate-500/25' },
-};
-
-function IntentBadge({ intent }: { intent?: IntentType }) {
-  if (!intent) return null;
-  const cfg = INTENT_LABELS[intent] || INTENT_LABELS.unknown;
-  return (
-    <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full border font-mono font-medium ${cfg.color}`}>
-      <Tag className="w-2.5 h-2.5" />
-      {cfg.label}
-    </span>
-  );
-}
-
-function SourceBadge({ sourceType }: { sourceType?: string }) {
-  if (!sourceType || sourceType === 'none') return null;
-  if (sourceType === 'web') {
-    return (
-      <div className="space-y-2 mt-2">
-        <span className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 bg-amber-500/10 text-amber-300 font-medium rounded-full border border-amber-400/25">
-          <Globe className="w-3 h-3 text-amber-400" /> External Web Search (Tavily Fallback)
-        </span>
-        <div className="flex items-start gap-2 text-[11px] text-amber-200/90 bg-amber-500/10 rounded-xl px-3 py-2 border border-amber-400/25 leading-relaxed">
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0 mt-0.5" />
-          <span>
-            <strong className="text-amber-200">External Guidance Notice:</strong> Synthesized from public web sources. Verify internal policy changes with your IT administrator.
-          </span>
-        </div>
-      </div>
-    );
+function Answer({ message }: { message: Message }) {
+  const [open, setOpen] = useState<number>();
+  const [rating, setRating] = useState(message.feedback);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  async function rate(feedback: string) {
+    setSaving(true);
+    setError(false);
+    try {
+      await api.patch('/chat/messages/' + message.id + '/feedback', { feedback });
+      setRating(feedback);
+    } catch { setError(true); }
+    finally { setSaving(false); }
   }
-  return (
-    <span className="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 bg-emerald-500/10 text-emerald-300 font-medium rounded-full border border-emerald-400/25">
-      <Database className="w-3 h-3 text-emerald-400" /> Verified Internal Knowledge Base
-    </span>
-  );
-}
-
-function CitationsPanel({ citations, sourceType }: { citations: Citation[]; sourceType?: string }) {
-  const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
-  if (!citations?.length || !sourceType || sourceType === 'none') return null;
-
-  // Deduplicate & merge by resource identity (URL or normalized source filename),
-  // ignoring vector chunk IDs so identical/duplicate Pinecone chunks never render twice.
-  const resourceMap = new Map<string, Citation>();
-  for (const c of citations) {
-    const resourceKey = (c.url || '').trim().toLowerCase() || (c.source || '').trim().toLowerCase();
-    const existing = resourceMap.get(resourceKey);
-    if (!existing) {
-      resourceMap.set(resourceKey, { ...c });
-      continue;
-    }
-
-    const existingNorm = existing.excerpt.replace(/\s+/g, ' ').trim().toLowerCase();
-    const currentNorm = c.excerpt.replace(/\s+/g, ' ').trim().toLowerCase();
-    const mergedScore = Math.max(existing.score ?? 0, c.score ?? 0);
-    const mergedExcerpt =
-      existingNorm.includes(currentNorm) || currentNorm.includes(existingNorm)
-        ? existing.excerpt.length >= c.excerpt.length
-          ? existing.excerpt
-          : c.excerpt
-        : `${existing.excerpt}\n\n${c.excerpt}`;
-
-    resourceMap.set(resourceKey, {
-      ...existing,
-      score: existing.score !== undefined || c.score !== undefined ? mergedScore : undefined,
-      excerpt: mergedExcerpt,
-    });
-  }
-  const unique = Array.from(resourceMap.values());
-
-  if (!unique.length) return null;
-
-  return (
-    <div className="mt-3 pt-3 border-t border-slate-800/80">
-      <p className="text-[11px] font-mono font-semibold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-        <Layers className="w-3.5 h-3.5 text-cyan-400" /> Grounded Sources ({unique.length})
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        {unique.slice(0, 4).map((c, i) => {
-          const isExpanded = expandedIdx === i;
-          const pct = c.score !== undefined ? Math.min(100, Math.max(0, Math.round(c.score * 100))) : null;
-          return (
-            <div
-              key={i}
-              className="rounded-xl bg-slate-900/75 border border-slate-800/90 hover:border-cyan-400/35 p-3 text-xs transition-colors flex flex-col justify-between gap-2"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <FileText className="w-3.5 h-3.5 text-cyan-400 flex-shrink-0" />
-                    <span className="font-semibold text-slate-100 truncate">{c.source}</span>
-                  </div>
-                  {c.url && (
-                    <a
-                      href={c.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-cyan-400 hover:text-cyan-300 flex items-center gap-0.5 font-mono text-[10px] flex-shrink-0"
-                    >
-                      Open <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
-                </div>
-
-                {pct !== null && (
-                  <div className="flex items-center gap-2 mb-2">
-                    <div className="flex-1 h-1 bg-slate-800 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <span className="text-[10px] font-mono text-emerald-300">{c.score!.toFixed(2)}</span>
-                  </div>
-                )}
-
-                <p className={`text-slate-400 leading-relaxed ${isExpanded ? '' : 'line-clamp-3'}`}>
-                  {c.excerpt}
-                </p>
-              </div>
-
-              {c.excerpt.length > 140 && (
-                <button
-                  onClick={() => setExpandedIdx(isExpanded ? null : i)}
-                  className="self-start text-[10px] font-mono text-cyan-400 hover:text-cyan-300 transition-colors"
-                >
-                  {isExpanded ? 'Show less' : 'Inspect excerpt'}
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
+  const markdown = message.content.replace(/\[(\d+)\](?!\()/g, (_, id) => '[' + id + '](#source-' + id + ')');
+  return <>
+    <div className="markdown-body break-words">
+      <ReactMarkdown components={{
+        img: () => null,
+        a: ({ href, children }) => {
+          const n = Number(href?.match(/^#source-(\d+)$/)?.[1]);
+          return message.citations[n - 1] ?
+            <button className="text-cyan-300 font-semibold" onClick={() => setOpen(n)} aria-label={'Show source ' + n}>[{n}]</button> :
+            <span>{children}</span>;
+        },
+      }}>{markdown}</ReactMarkdown>
     </div>
-  );
+    {message.citations.map((c, i) => <div key={i} className="mt-3 border-t border-slate-800 pt-2 text-xs">
+      <button aria-expanded={open === i + 1} className="text-left text-cyan-300 break-all" onClick={() => setOpen(open === i + 1 ? undefined : i + 1)}>
+        [{i + 1}] {c.source} · {open === i + 1 ? 'Hide excerpt' : 'Read excerpt'}
+      </button>
+      {open === i + 1 && <div className="mt-2 leading-5 text-slate-300 whitespace-pre-wrap break-words">{c.excerpt}
+        {c.url?.startsWith('https://') && <a href={c.url} target="_blank" rel="noreferrer" className="block text-cyan-300 break-all">{c.url}</a>}
+      </div>}
+    </div>)}
+    {!message.id.startsWith('err-') && <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-400">
+      Was this helpful?
+      {['helpful', 'unhelpful'].map(value => <button key={value} disabled={saving} aria-pressed={rating === value}
+        className={rating === value ? 'text-cyan-300 underline' : 'text-slate-300'} onClick={() => rate(value)}>
+        {value === 'helpful' ? 'Yes' : 'No'}
+      </button>)}
+      {error && <span role="alert">Couldn’t save feedback.</span>}
+    </div>}
+  </>;
 }
 
 const STEP_STATUS_ICONS: Record<TraceStep['status'], React.ReactNode> = {
@@ -187,7 +84,7 @@ function TracePanel({ trace }: { trace: TraceStep[] }) {
         className="inline-flex items-center gap-2 text-[11px] font-mono text-cyan-300 bg-cyan-500/10 hover:bg-cyan-500/15 border border-cyan-400/25 px-3 py-1.5 rounded-lg transition-colors"
       >
         {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-        <span>LangGraph Trace · {trace.length} nodes</span>
+        <span>Developer trace · {trace.length} nodes</span>
         {totalMs > 0 && (
           <span className="text-slate-400 border-l border-cyan-400/20 pl-2 flex items-center gap-1">
             <Clock className="w-3 h-3 text-cyan-400" />
@@ -278,10 +175,8 @@ function EscalationBanner({
   isLoading: boolean;
   escalatedRef?: string;
 }) {
-  const showEscalate =
-    message.needsEscalation === true ||
-    (message.sourceType === 'none' &&
-      (message.intent === 'it_support' || message.intent === 'technical_troubleshooting'));
+  const showEscalate = message.needsEscalation || message.intent === 'it_support' ||
+    message.intent === 'technical_troubleshooting';
 
   if (!showEscalate) return null;
 
@@ -297,7 +192,7 @@ function EscalationBanner({
           </span>
         </div>
         <span className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-          OPEN
+          SUBMITTED
         </span>
       </div>
     );
@@ -310,9 +205,9 @@ function EscalationBanner({
           <LifeBuoy className="w-4 h-4 text-rose-400" />
         </div>
         <div>
-          <p className="font-medium text-white">Need human IT intervention?</p>
+          <p className="font-medium text-white">Still need help?</p>
           <p className="text-[11px] text-slate-400 mt-0.5">
-            Create a tracked incident ticket with full context.{' '}
+            Review the details before sending.{' '}
             <span className={`inline-block ml-1 text-[10px] px-2 py-0.5 rounded-full border font-mono font-semibold ${PRIORITY_COLORS[priority]}`}>
               {PRIORITY_LABELS[priority]}
             </span>
@@ -325,7 +220,7 @@ function EscalationBanner({
         className="bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold px-3.5 py-2 rounded-xl flex-shrink-0 transition-all shadow-lg shadow-rose-500/20 flex items-center justify-center gap-1.5"
       >
         {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Ticket className="w-3.5 h-3.5" />}
-        {isLoading ? 'Creating Ticket...' : 'Create IT Ticket'}
+        {isLoading ? 'Creating Ticket...' : 'Review IT ticket'}
       </button>
     </div>
   );
@@ -374,7 +269,6 @@ export default function MessageBubble({
             <div className="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-800/80 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-white">Sentinel Copilot</span>
-                <IntentBadge intent={message.intent} />
                 {message.sourceType && message.sourceType !== 'none' && (
                   <span
                     className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
@@ -383,26 +277,15 @@ export default function MessageBubble({
                         : 'bg-emerald-500/10 text-emerald-300 border-emerald-400/25'
                     }`}
                   >
-                    {message.sourceType === 'web' ? 'Web Grounded' : 'KB Grounded'}
+                    {message.sourceType === 'web' ? 'Public web' : 'Company guides'}
                   </span>
                 )}
               </div>
               <CopyButton text={message.content} />
             </div>
 
-            {/* Markdown Body */}
-            <div className="markdown-body">
-              <ReactMarkdown>{message.content}</ReactMarkdown>
-            </div>
-
-            {/* Source Trust Banner */}
-            <SourceBadge sourceType={message.sourceType} />
-
-            {/* Grounded Citations */}
-            <CitationsPanel citations={message.citations} sourceType={message.sourceType} />
-
-            {/* LangGraph Execution Trace */}
-            <TracePanel trace={message.traceSteps} />
+            <Answer message={message} />
+            {message.traceSteps.length > 0 && <TracePanel trace={message.traceSteps} />}
 
             {/* IT Escalation */}
             <EscalationBanner

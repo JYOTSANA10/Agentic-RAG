@@ -44,6 +44,7 @@ RUN npm install --workspace=packages/backend --legacy-peer-deps
 # Copy schema, scripts, compiled code, and built frontend
 COPY packages/backend/prisma ./packages/backend/prisma
 COPY packages/backend/scripts ./packages/backend/scripts
+COPY packages/backend/prisma/schema.prisma /app/current-schema.prisma
 COPY --from=backend-builder /app/packages/backend/dist ./packages/backend/dist
 COPY --from=frontend-builder /app/packages/frontend/dist ./packages/frontend/dist
 
@@ -57,6 +58,8 @@ EXPOSE 3001
 #   2. Auto-create admin from ADMIN_EMAIL / ADMIN_PASSWORD env vars
 #   3. Start the app
 CMD ["sh", "-c", "\
+  cp /app/current-schema.prisma /app/packages/backend/prisma/schema.prisma && \
+  node /app/packages/backend/scripts/prepare-db.mjs && \
   /app/node_modules/.bin/prisma db push --schema /app/packages/backend/prisma/schema.prisma && \
   node /app/packages/backend/scripts/create-admin.mjs && \
   node /app/packages/backend/dist/index.js \

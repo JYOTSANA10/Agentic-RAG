@@ -1,3 +1,4 @@
+import api from '../api/client';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -41,7 +42,16 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [allowWeb, setAllowWeb] = useState(true);
+  const [allowWeb, setAllowWeb] = useState(false);
+  const [verified, setVerified] = useState('');
+  const [stage, setStage] = useState('Reading your question');
+  const [draft, setDraft] = useState<{ msg: Message; question: string; description: string }>();
+  const [summarizing, setSummarizing] = useState(false);
+  const ticketDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (draft && !ticketDialog.current?.open) ticketDialog.current?.showModal();
+    if (!draft) ticketDialog.current?.close();
+  }, [draft]);
   const [sidebarOpen, setSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
@@ -62,18 +72,20 @@ export default function ChatPage() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     if (conversationId) {
       getConversation(conversationId)
-        .then((c) => setMessages(c.messages || []))
+        .then((c) => { if (!cancelled) setMessages(c.messages || []); })
         .catch(console.error);
     } else {
       setMessages([]);
     }
+    return () => { cancelled = true; };
   }, [conversationId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, loading]);
+  }, [messages, loading, verified]);
 
   // Auto-resize composer textarea smoothly
   useEffect(() => {
@@ -94,6 +106,8 @@ export default function ChatPage() {
       const q = (customText || input).trim();
       if (!q || loading) return;
       setInput('');
+      setVerified('');
+      setStage('Reading your question');
       setLoading(true);
 
       const tempMsg: Message = {
@@ -107,7 +121,7 @@ export default function ChatPage() {
       setMessages((p) => [...p, tempMsg]);
 
       try {
-        const result = await sendChat(q, conversationId, allowWeb);
+        const result = await sendChat(q, conversationId, allowWeb, setStage, setVerified);
         if (!conversationId) {
           navigate(`/chat/${result.conversationId}`, { replace: true });
           setConversations((p) => [
@@ -136,13 +150,7 @@ export default function ChatPage() {
           },
         ]);
       } catch (err: unknown) {
-        const axiosErr = err as { response?: { status?: number } };
-        let errorMsg = '⚠️ An unexpected error occurred. Please try again.';
-        if (axiosErr?.response?.status === 500) {
-          errorMsg = '⚠️ The AI service encountered an error. Please try again in a moment.';
-        } else if (!axiosErr?.response) {
-          errorMsg = '⚠️ Network error. Please check your connection and try again.';
-        }
+        const errorMsg = err instanceof Error ? err.message : 'Please try again.';
         setMessages((p) => [
           ...p,
           {
@@ -162,30 +170,34 @@ export default function ChatPage() {
     [input, loading, conversationId, allowWeb, navigate],
   );
 
-  const handleEscalate = useCallback(
-    async (msg: Message) => {
-      if (ticketLoading.has(msg.id) || escalatedTickets[msg.id]) return;
+  function handleEscalate(msg: Message) {
+    const idx = messages.findIndex(m => m.id === msg.id);
+    const question = messages[idx - 1]?.content || '';
+    setDraft({ msg, question: question.slice(0, 2000), description: question });
+  }
 
-      setTicketLoading((prev) => new Set(prev).add(msg.id));
+  async function summarize() {
+    if (!draft) return;
+    setSummarizing(true);
+    try {
+      const { data } = await api.post('/tickets/draft', { messageId: draft.msg.id });
+      setDraft(prev => prev?.msg.id === draft.msg.id ? { ...prev, description: data.description } : prev);
+    } catch {
+      setErrorToast('Summary unavailable. You can enter details manually.');
+      setTimeout(() => setErrorToast(null), 5000);
+    } finally { setSummarizing(false); }
+  }
 
-      // Prefer the user's preceding prompt as the ticket question so My Tickets stays readable
-      const msgIdx = messages.findIndex((m) => m.id === msg.id);
-      const precedingUserMsg =
-        msgIdx > 0
-          ? [...messages.slice(0, msgIdx)].reverse().find((m) => m.role === 'user')
-          : undefined;
-      const ticketQuestion = (precedingUserMsg?.content || msg.content).slice(0, 1900);
-      const ticketDescription = `Copilot Intent: ${msg.intent || 'unknown'}\n\nAssistant Summary:\n${msg.content}`.slice(
-        0,
-        4800,
-      );
-
+  async function submitTicket() {
+      if (!draft) return;
+      const { msg, question, description } = draft;
+      if (ticketLoading.has(msg.id)) return;
+      setTicketLoading(prev => new Set(prev).add(msg.id));
       try {
         const ticket = await createTicket({
-          question: ticketQuestion,
-          description: ticketDescription,
-          priority: msg.escalationPriority || 'P3',
+          question, description, messageId: msg.id, priority: msg.escalationPriority || 'P3',
         });
+        setDraft(undefined);
         const priority = ticket.priority ?? 'P3';
         setEscalatedTickets((prev) => ({ ...prev, [msg.id]: ticket.ticketRef }));
         setTicketToast(
@@ -203,9 +215,7 @@ export default function ChatPage() {
           return next;
         });
       }
-    },
-    [ticketLoading, escalatedTickets, messages],
-  );
+  }
 
   const handleMyTickets = useCallback(async () => {
     setShowTicketsModal(true);
@@ -236,7 +246,7 @@ export default function ChatPage() {
     .toUpperCase();
 
   return (
-    <div className="flex h-screen bg-[#060913] text-slate-100 overflow-hidden relative">
+    <div className="flex h-dvh bg-[#060913] text-slate-100 overflow-hidden relative">
       {/* Ambient Background Layers */}
       <div className="absolute inset-0 bg-neural-grid opacity-35 pointer-events-none" />
       <div className="absolute inset-0 bg-radial-aurora opacity-75 pointer-events-none" />
@@ -285,7 +295,7 @@ export default function ChatPage() {
               </span>
               <span className="text-[10px] text-cyan-400 font-mono flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
-                Agentic RAG v2.0
+                IT support
               </span>
             </div>
           </div>
@@ -302,6 +312,7 @@ export default function ChatPage() {
         <div className="p-3 space-y-2.5">
           <button
             onClick={() => {
+              if (loading) return;
               navigate('/chat');
               setMessages([]);
               if (window.innerWidth < 1024) setSidebarOpen(false);
@@ -341,6 +352,7 @@ export default function ChatPage() {
                 <button
                   key={c.id}
                   onClick={() => {
+                    if (loading) return;
                     navigate(`/chat/${c.id}`);
                     if (window.innerWidth < 1024) setSidebarOpen(false);
                   }}
@@ -443,7 +455,7 @@ export default function ChatPage() {
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-bold text-white text-sm sm:text-base tracking-tight truncate">
-                  Enterprise IT Support Copilot
+                  Sentinel IT support
                 </h1>
                 <span
                   className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${
@@ -457,11 +469,11 @@ export default function ChatPage() {
                       loading ? 'bg-cyan-400 animate-ping' : 'bg-emerald-400'
                     }`}
                   />
-                  {loading ? 'Orchestrating...' : 'LangGraph v2 · Ready'}
+                  {loading ? 'Working…' : 'Ready'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400 hidden sm:block truncate">
-                Intent Routing · Pinecone 384d Retrieval · Self-Correcting Grader · Grounded Citations
+                Company guides and IT support
               </p>
             </div>
           </div>
@@ -469,7 +481,7 @@ export default function ChatPage() {
           {/* Interactive Web Fallback Toggle Switch */}
           <button
             type="button"
-            role="switch"
+            role="switch" aria-label="Allow public web search" disabled={loading}
             aria-checked={allowWeb}
             onClick={() => setAllowWeb((v) => !v)}
             className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl border text-xs transition-all flex-shrink-0 ${
@@ -477,10 +489,10 @@ export default function ChatPage() {
                 ? 'bg-cyan-500/10 border-cyan-400/30 text-cyan-200'
                 : 'bg-slate-900/70 border-slate-800 text-slate-400'
             }`}
-            title="Allow Tavily web search fallback when internal KB evidence is insufficient"
+            title="Allow searches using public product names and topics"
           >
             <Globe className={`w-3.5 h-3.5 ${allowWeb ? 'text-cyan-400' : 'text-slate-500'}`} />
-            <span className="hidden md:inline font-medium">Web Fallback</span>
+            <span className="font-medium">Web</span>
             <span
               className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
                 allowWeb ? 'bg-cyan-500 justify-end' : 'bg-slate-700 justify-start'
@@ -504,11 +516,11 @@ export default function ChatPage() {
                 message={m}
                 onEscalate={handleEscalate}
                 ticketLoading={ticketLoading}
-                escalatedRef={escalatedTickets[m.id]}
+                escalatedRef={escalatedTickets[m.id] || myTickets?.find(t => t.messageId === m.id)?.ticketRef}
               />
             ))}
 
-            {loading && <AgentThinkingIndicator />}
+            {loading && (verified ? <p role="status" className="whitespace-pre-wrap text-sm leading-6 break-words">{verified}</p> : <AgentThinkingIndicator stage={stage} />)}
 
             <div ref={bottomRef} className="h-2" />
           </div>
@@ -524,9 +536,9 @@ export default function ChatPage() {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Ask an IT question, check company policy, or report a technical incident..."
-                rows={1}
+                rows={1} maxLength={2000} aria-label="Ask Sentinel"
                 disabled={loading}
-                className="flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60 max-h-40 scrollbar-thin"
+                className="min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60 max-h-40 scrollbar-thin"
               />
               <button
                 onClick={() => handleSend()}
@@ -546,12 +558,36 @@ export default function ChatPage() {
             </div>
             <div className="flex items-center justify-between px-2 mt-2 text-[10px] font-mono text-slate-500">
               <span>Enter to send · Shift+Enter for newline</span>
-              <span>LangGraph · Groq · Pinecone · Tavily</span>
+              <span>Never share passwords or codes</span>
             </div>
           </div>
         </footer>
       </div>
 
+      <dialog ref={ticketDialog} onCancel={() => setDraft(undefined)}
+        className="w-[92%] max-w-lg bg-slate-950 text-white border border-slate-700 rounded-2xl p-6 backdrop:bg-black/70">
+        {draft && <form className="space-y-4 text-sm" onSubmit={e => { e.preventDefault(); submitTicket(); }}>
+          <h2 className="text-xl font-semibold">Review IT ticket</h2>
+          <p className="text-slate-400">IT will receive these details. Check the summary and remove sensitive information.</p>
+          <label className="block">Issue
+            <input required maxLength={2000} className="w-full mt-1 rounded-lg p-3 bg-slate-900" value={draft.question}
+              onChange={e => setDraft({ ...draft, question: e.target.value })} />
+          </label>
+          <button type="button" className="text-cyan-300" disabled={summarizing} onClick={summarize}>
+            {summarizing ? 'Preparing summary…' : 'Summarize my recent messages with AI'}
+          </button>
+          <label className="block">Details and steps tried
+            <textarea required maxLength={5000} rows={5} disabled={summarizing} className="w-full mt-1 rounded-lg p-3 bg-slate-900"
+              value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} />
+          </label>
+          {errorToast && <p role="alert" className="text-amber-300">{errorToast}</p>}
+          <div className="flex justify-between">
+            <button type="button" onClick={() => setDraft(undefined)}>Cancel</button>
+            <button disabled={summarizing || ticketLoading.has(draft.msg.id) || !draft.description.trim() || !draft.question.trim()}
+              className="rounded-lg bg-cyan-300 text-slate-950 px-4 py-2 disabled:opacity-50">Create ticket</button>
+          </div>
+        </form>}
+      </dialog>
       {/* Tickets Modal */}
       <TicketsModal
         open={showTicketsModal}

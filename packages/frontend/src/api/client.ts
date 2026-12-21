@@ -14,7 +14,7 @@ api.interceptors.response.use(
   async (err) => {
     const config = err.config;
 
-    if ([401, 403].includes(err.response?.status)) {
+    if (!config?.url?.startsWith('/auth/') && [401, 403].includes(err.response?.status)) {
       useAuthStore.getState().logout();
       window.location.href = '/login';
       return Promise.reject(err);
@@ -22,7 +22,7 @@ api.interceptors.response.use(
 
     // Auto-retry once on 502/503/504 (Render cold-start gateway wakeups)
     if (
-      config &&
+      config?.method === 'get' &&
       !config._retry &&
       [502, 503, 504].includes(err.response?.status)
     ) {
@@ -36,4 +36,3 @@ api.interceptors.response.use(
 );
 
 export default api;
-

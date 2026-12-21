@@ -1,3 +1,4 @@
+import { requestCode, consumeCode } from '../services/otp';
 import { Router, Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -6,8 +7,24 @@ import { prisma } from '../services/prisma';
 
 export const authRouter = Router();
 
+const emailSchema = z.string().trim().max(254).email().toLowerCase();
+
+authRouter.post('/register/code', async (req, res) => {
+  const parsed = emailSchema.safeParse(req.body?.email);
+  if (!parsed.success) { res.status(400).json({ error: 'Enter a valid email.' }); return; }
+  try {
+    if (!await requestCode(parsed.data)) {
+      res.status(429).json({ error: 'Wait one minute before requesting another code.' }); return;
+    }
+    res.status(202).json({ sent: true });
+  } catch {
+    res.status(503).json({ error: 'Email delivery is unavailable. Contact the administrator.' });
+  }
+});
+
 const RegisterSchema = z.object({
-  email: z.string().email(),
+  email: emailSchema,
+  code: z.string().regex(/^\d{6}$/),
   password: z.string().min(8),
   name: z.string().min(1),
 });
@@ -19,7 +36,10 @@ const LoginSchema = z.object({
 
 authRouter.post('/register', async (req: Request, res: Response) => {
   try {
-    const { email, password, name } = RegisterSchema.parse(req.body);
+    const { email, password, name, code } = RegisterSchema.parse(req.body);
+    if (!consumeCode(email, code)) {
+      res.status(400).json({ error: 'Invalid or expired code. Request a new code after five attempts.' }); return;
+    }
     const existing = await prisma.user.findUnique({ where: { email } });
     if (existing) { res.status(400).json({ error: 'Email already registered' }); return; }
     const passwordHash = await bcrypt.hash(password, 12);
@@ -39,7 +59,8 @@ authRouter.post('/register', async (req: Request, res: Response) => {
 authRouter.post('/login', async (req: Request, res: Response) => {
   try {
     const { email, password } = LoginSchema.parse(req.body);
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await prisma.user.findUnique({ where: { email } }) ??
+      await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       res.status(401).json({ error: 'Invalid email or password' }); return;
     }
@@ -65,4 +86,3 @@ authRouter.get('/me', async (req: Request, res: Response) => {
     res.json({ user });
   } catch { res.status(403).json({ error: 'Invalid token' }); }
 });
-
