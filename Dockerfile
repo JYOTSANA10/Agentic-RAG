@@ -53,15 +53,5 @@ RUN /app/node_modules/.bin/prisma generate --schema /app/packages/backend/prisma
 
 EXPOSE 3001
 
-# On every boot:
-#   1. Push DB schema (creates/migrates SQLite — safe to run repeatedly)
-#   2. Auto-create admin from ADMIN_EMAIL / ADMIN_PASSWORD env vars
-#   3. Start the app
-CMD ["sh", "-c", "\
-  node /app/packages/backend/scripts/storage.cjs && \
-  cp /app/current-schema.prisma /app/packages/backend/prisma/schema.prisma && \
-  node /app/packages/backend/scripts/prepare-db.mjs && \
-  /app/node_modules/.bin/prisma db push --schema /app/packages/backend/prisma/schema.prisma && \
-  node /app/packages/backend/scripts/create-admin.mjs && \
-  node /app/packages/backend/dist/index.js \
-"]
+# A volume can hide the image's schema. Restore the schema file only.
+CMD ["sh", "-c", "cp /app/current-schema.prisma /app/packages/backend/prisma/schema.prisma && exec node /app/packages/backend/scripts/start-container.cjs"]
