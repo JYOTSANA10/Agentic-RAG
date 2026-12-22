@@ -23,11 +23,12 @@ function Answer({ message }: { message: Message }) {
   const [rating, setRating] = useState(message.feedback);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
+  const [reason,setReason]=useState(message.reason||'');
   async function rate(feedback: string) {
     setSaving(true);
     setError(false);
     try {
-      await api.patch('/chat/messages/' + message.id + '/feedback', { feedback });
+      await api.patch('/chat/messages/' + message.id + '/feedback', { feedback,reason });
       setRating(feedback);
     } catch { setError(true); }
     finally { setSaving(false); }
@@ -47,9 +48,9 @@ function Answer({ message }: { message: Message }) {
     </div>
     {message.citations.map((c, i) => <div key={i} className="mt-3 border-t border-slate-800 pt-2 text-xs">
       <button aria-expanded={open === i + 1} className="text-left text-cyan-300 break-all" onClick={() => setOpen(open === i + 1 ? undefined : i + 1)}>
-        [{i + 1}] {c.source} · {open === i + 1 ? 'Hide excerpt' : 'Read excerpt'}
+        [{i + 1}] {c.source} {c.excerpt.match(/^## (.+)$/m)?.[1]} · {open === i + 1 ? 'Hide excerpt' : 'Read excerpt'}
       </button>
-      {open === i + 1 && <div className="mt-2 leading-5 text-slate-300 whitespace-pre-wrap break-words">{c.excerpt}
+      {open === i + 1 && <div className="mt-2 leading-5 text-slate-300 whitespace-pre-wrap break-words"><mark className="bg-cyan-900/40 text-cyan-100">{c.excerpt.trim()}</mark>
         {c.url?.startsWith('https://') && <a href={c.url} target="_blank" rel="noreferrer" className="block text-cyan-300 break-all">{c.url}</a>}
       </div>}
     </div>)}
@@ -57,8 +58,9 @@ function Answer({ message }: { message: Message }) {
       Was this helpful?
       {['helpful', 'unhelpful'].map(value => <button key={value} disabled={saving} aria-pressed={rating === value}
         className={rating === value ? 'text-cyan-300 underline' : 'text-slate-300'} onClick={() => rate(value)}>
-        {value === 'helpful' ? 'Yes' : 'No'}
+        {value === 'helpful' ? 'Helpful' : 'Not helpful'}
       </button>)}
+      {rating==='unhelpful'&&<div className="w-full"><input className="field" aria-label="Optional feedback reason" maxLength={300} placeholder="What was missing? (optional)" value={reason} onChange={e=>setReason(e.target.value)}/><button disabled={saving} className="quiet" onClick={()=>rate('unhelpful')}>Save reason</button></div>}
       {error && <span role="alert">Couldn’t save feedback.</span>}
     </div>}
   </>;
@@ -175,8 +177,7 @@ function EscalationBanner({
   isLoading: boolean;
   escalatedRef?: string;
 }) {
-  const showEscalate = message.needsEscalation || message.intent === 'it_support' ||
-    message.intent === 'technical_troubleshooting';
+  const showEscalate = message.needsEscalation || !!escalatedRef || message.sourceType==='none' && (message.intent==='it_support'||message.intent==='technical_troubleshooting');
 
   if (!showEscalate) return null;
 
@@ -226,7 +227,39 @@ function EscalationBanner({
   );
 }
 
+function Guidance({message,onEscalate}:{message:Message;onEscalate:(m:Message)=>void}){
+  const steps=message.citations.flatMap(c=>c.excerpt.split('\n').filter(line=>/^Step: (Check |Confirm |Try |Reopen |Select |Play )/i.test(line)).map(s=>s.slice(6))).filter(s=>!/(delete|reset|install|disable|erase|format|password|download|https?:|run |execute|sudo|command)/i.test(s)).slice(0,10);
+  const [attempts,setAttempts]=useState<string[]>(JSON.parse(message.guide||'[]'));
+  const [active,setActive]=useState(false);
+  const [done,setDone]=useState(message.resolved);
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState(false);
+  async function record(value:string){
+    const next=value==='resolved'?attempts:attempts.concat(value);
+    const resolved=value==='resolved'||value==='working';
+    setSaving(true);setError(false);
+    try{
+      await api.patch('/chat/messages/'+message.id+'/progress',{guide:next,resolved});
+      setAttempts(next);setDone(resolved);
+    }catch{setError(true);}finally{setSaving(false);}
+  }
+  if(done)return <p className="text-emerald-300 text-sm">Marked resolved</p>;
+  const i=attempts.length;
+  return <div className="mt-3 text-sm">
+    {error&&<p role="alert">Could not save progress.</p>}
+    {steps.length>0&&message.sourceType==='internal'&&(!active?<button className="quiet mr-4" onClick={()=>setActive(true)}>Guided troubleshooting</button>:
+      <fieldset disabled={saving} className="p-3 rounded-lg bg-slate-900">
+        {i<steps.length?<><p>Step {i+1} of {steps.length} · {steps[i]}</p>
+          {['working','failed','skip'].map((v,j)=><button className="quiet mr-4" key={v} onClick={()=>record(v)}>{['Working','Not working','Skip'][j]}</button>)}</>:
+          <button className="quiet mr-4" onClick={()=>onEscalate(message)}>Ask IT for help</button>}
+        <button className="text-slate-300" onClick={()=>setActive(false)}>Exit</button>
+      </fieldset>)}
+    <button disabled={saving} className="quiet" onClick={()=>record('resolved')}>This solved my issue</button>
+  </div>;
+}
+
 export default function MessageBubble({
+  onAsk, developer, prompt, disabled,
   message,
   onEscalate,
   ticketLoading,
@@ -235,6 +268,7 @@ export default function MessageBubble({
   message: Message;
   onEscalate: (msg: Message) => void;
   ticketLoading: Set<string>;
+  onAsk:(text:string)=>void; developer:boolean; prompt?:string; disabled:boolean;
   escalatedRef?: string;
 }) {
   const isUser = message.role === 'user';
@@ -285,8 +319,18 @@ export default function MessageBubble({
             </div>
 
             <Answer message={message} />
-            {message.traceSteps.length > 0 && <TracePanel trace={message.traceSteps} />}
+            {developer && message.traceSteps.length > 0 && <><TracePanel trace={message.traceSteps} />
+              {message.citations.map((c,i)=><small className="text-slate-400" key={i}> [{i+1}] similarity {c.score?.toFixed(3)}</small>)}</>}
+            <p className="text-xs text-slate-400 mt-2">{new Date(message.createdAt).toLocaleString()}</p>
+            {prompt&&<button disabled={disabled} className="quiet mr-4" onClick={()=>onAsk(prompt)}>{message.id.startsWith('err-')||message.sourceType==='none'?'Retry':'Regenerate answer'}</button>}
+            {!!message.citations.length && <>
+              <button disabled={disabled} className="quiet" onClick={()=>onAsk(message.intent==='company_policy'?'Are there exceptions to that policy?':'What should I try if that does not work?')}>{message.intent==='company_policy'?'Ask about exceptions':'What if that doesn’t work?'}</button>
+              {!escalatedRef&&<Guidance message={message} onEscalate={onEscalate}/>}
+            </>}
 
+            {!escalatedRef && !message.needsEscalation && message.sourceType!=='none' && (message.intent==='it_support'||message.intent==='technical_troubleshooting') &&
+              <details><summary className="quiet cursor-pointer">Still need help?</summary>
+                <button className="action" onClick={()=>onEscalate(message)}>Review IT ticket</button></details>}
             {/* IT Escalation */}
             <EscalationBanner
               message={message}

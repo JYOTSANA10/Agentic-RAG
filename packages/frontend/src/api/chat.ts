@@ -41,6 +41,9 @@ export interface ChatResponse {
 
 export interface Message {
   feedback?: string;
+  reason?: string;
+  guide?: string;
+  resolved?: boolean;
   id: string;
   role: 'user' | 'assistant';
   content: string;
@@ -54,6 +57,7 @@ export interface Message {
 }
 
 export interface Conversation {
+  pinned?: boolean;
   id: string;
   title: string;
   createdAt: string;
@@ -67,9 +71,10 @@ export async function sendChat(
   allowWebFallback = false,
   progress?: (stage: string) => void,
   onVerified?: (text: string) => void,
+  signal?: AbortSignal,
 ): Promise<ChatResponse> {
   const response = await fetch('/api/chat', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson',
+    signal, method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/x-ndjson',
       Authorization: 'Bearer ' + useAuthStore.getState().token },
     body: JSON.stringify({ question, conversationId, allowWebFallback }),
   });

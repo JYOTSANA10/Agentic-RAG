@@ -1,6 +1,3 @@
 import { PrismaClient } from '@prisma/client';
-
-export const prisma = new PrismaClient({
-  log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
-});
-
+require('../../scripts/storage.cjs');
+export const prisma = new PrismaClient();

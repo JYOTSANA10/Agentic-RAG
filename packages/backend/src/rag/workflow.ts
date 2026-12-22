@@ -32,6 +32,7 @@ export function afterIntent(state: AgentState): string {
 
 /** After grading internal docs */
 export function afterGrade(state: AgentState): string {
+  if (current.getStore()?.reason) return 'fallback';
   if (state.grade === 'sufficient') return 'generate';
   if (state.retriesLeft > 0) return 'rewrite';
   if (state.retriesLeft <= 0 && (state.rewriteCount ?? 0) >= 2) return 'fallback';
@@ -59,7 +60,7 @@ export function afterGenerate(state: AgentState): string {
 
 // ── Build + compile the graph ─────────────────────────────────────────────────
 
-export async function runWorkflow(question: string, allowWebFallback = false): Promise<AgentState> {
+function buildGraph() {
   const graph: any = new (StateGraph as any)({
     channels: {
       question:            { value: (_x: string,  y: string)  => y ?? _x, default: () => '' },
@@ -72,7 +73,7 @@ export async function runWorkflow(question: string, allowWebFallback = false): P
       answer:              { value: (_x: string,  y: string)  => y ?? _x, default: () => '' },
       trace:               { value: (_x: any[],   y: any[])   => y ?? [], default: () => [] },
       retriesLeft:         { value: (_x: number,  y: number)  => y ?? _x, default: () => 1 },
-      allowWebFallback:    { value: (_x: boolean, y: boolean) => y ?? _x, default: () => true },
+      allowWebFallback:    { value: (_x: boolean, y: boolean) => y ?? _x, default: () => false },
       needsEscalation:     { value: (_x: boolean, y: boolean) => y ?? _x, default: () => false },
       escalationPriority:  { value: (_x: any,     y: any)     => y ?? _x, default: () => null },
       rewriteCount:        { value: (_x: number,  y: number)  => y ?? _x, default: () => 0 },
@@ -135,7 +136,12 @@ export async function runWorkflow(question: string, allowWebFallback = false): P
 
   graph.addEdge('fallback', END);
 
-  const compiled = graph.compile();
+  return graph.compile();
+}
+
+let compiled: ReturnType<typeof buildGraph>;
+export async function runWorkflow(question: string, allowWebFallback = false): Promise<AgentState> {
+  compiled ??= buildGraph();
   const result = await compiled.invoke(createInitialState(question, allowWebFallback), { signal: current.getStore()?.signal });
   return result as AgentState;
 }

@@ -16,6 +16,10 @@ import { errorHandler } from './api/middleware/errorHandler';
 import { prisma } from './services/prisma';
 
 const app = express();
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32 || process.env.JWT_SECRET.startsWith('your_jwt')) {
+  throw Error('Set a unique JWT_SECRET with at least 32 characters');
+}
+if (process.env.RENDER) app.set('trust proxy', 1);
 const PORT = process.env.PORT || 3001;
 
 // Security headers - disable strict CSP so SPA assets load cleanly
@@ -24,7 +28,7 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
   credentials: true,
 }));
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '32kb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // ── Rate Limiters ────────────────────────────────────────────────────────────
@@ -112,8 +116,11 @@ process.on('uncaughtException', (err) => {
 async function start() {
   try {
     await prisma.$connect();
+    await prisma.user.findFirst({ select: { sessionVersion: true } });
+    await prisma.document.updateMany({ where: { status: { in: ['processing','deleting'] } },
+      data: { status: 'failed', error: 'Operation interrupted. Check storage and retry or delete.' } });
     console.log('✅ Database connected');
-    app.listen(PORT, () => {
+    app.listen(Number(PORT), process.env.HOST || '0.0.0.0', () => {
       console.log(`🚀 IT Copilot running on http://localhost:${PORT}`);
       console.log(`📚 Health check available at http://localhost:${PORT}/api/health`);
     });

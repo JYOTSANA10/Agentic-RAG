@@ -11,6 +11,9 @@ services:
       - "3001:3001"
     environment:
       - NODE_ENV=production
+      - SENTINEL_DB_URL=file:/app/packages/backend/prisma/dev.db
+      - INITIALIZE_STORE=${INITIALIZE_STORE:-}
+      - SIGNUP_DOMAIN=${SIGNUP_DOMAIN:-}
       - PORT=3001
       - GROQ_API_KEY=${GROQ_API_KEY}
       - GROQ_MODEL=${GROQ_MODEL:-qwen/qwen3.8-27b}

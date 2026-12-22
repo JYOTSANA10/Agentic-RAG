@@ -4,12 +4,13 @@ generator client {
 
 datasource db {
   provider = "sqlite"
-  url      = "file:./dev.db"
+  url      = env("SENTINEL_DB_URL")
 }
 
 model User {
   id            String         @id @default(uuid())
   email         String         @unique
+  sessionVersion Int @default(0)
   passwordHash  String
   name          String
   role          String         @default("employee")
@@ -24,6 +25,9 @@ model Ticket {
   messageId   String?  @unique
   assignee    String?
   resolution  String?
+  conversationId String?
+  rating String?
+  events TicketEvent[]
   ticketRef   String   @unique  // INC-XXXXXX format
   userId      String
   question    String
@@ -38,6 +42,7 @@ model Ticket {
 model Conversation {
   id        String    @id @default(uuid())
   userId    String
+  pinned Boolean @default(false)
   title     String    @default("New Conversation")
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -52,6 +57,9 @@ model Message {
   content        String
   sourceType     String?
   citations      String?
+  reason String?
+  resolved Boolean @default(false)
+  guide String?
   feedback       String?
   intent         String?
   needsEscalation Boolean @default(false)
@@ -63,6 +71,11 @@ model Message {
 
 model Document {
   id           String   @id @default(uuid())
+  status String @default("ready")
+  text String?
+  error String?
+  modified DateTime?
+  vectors String?
   filename     String
   originalName String
   contentHash  String   @unique
@@ -78,6 +91,14 @@ model AuditLog {
   userId       String?
   question     String
   sourceType   String
+  intent String?
+  outcome String @default("legacy")
+  reason String?
+  method String @default("unknown")
+  retrieved Int @default(0)
+  retrievalMs Int @default(0)
+  webAttempted Boolean @default(false)
+  messageId String?
   latencyMs    Int
   modelCalls   Int      @default(0)
   inputTokens  Int      @default(0)
@@ -85,4 +106,18 @@ model AuditLog {
   retriesUsed  Int      @default(0)
   createdAt    DateTime @default(now())
   user         User?    @relation(fields: [userId], references: [id])
+}
+
+model TicketEvent {
+  id String @id @default(uuid())
+  ticketId String
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actor String
+  detail String
+  createdAt DateTime @default(now())
+}
+
+model GapReview {
+  topic String @id
+  reviewed DateTime @default(now())
 }

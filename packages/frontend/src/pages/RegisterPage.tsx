@@ -1,3 +1,4 @@
+import { Strength } from './Account';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -19,6 +20,7 @@ import BrandShowcasePanel from '../components/BrandShowcasePanel';
 export default function RegisterPage() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
+  const [resent,setResent]=useState(false);
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState('');
   const [form, setForm] = useState({ name: '', email: '', password: '' });
@@ -53,13 +55,14 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen flex bg-[#060913] text-slate-100">
       <BrandShowcasePanel />
+      <Link to="/" className="absolute top-3 left-4 z-20 lg:hidden text-cyan-200 text-sm">← Home</Link>
 
       {/* Right Auth Panel */}
       <div className="flex-1 relative flex flex-col items-center justify-center p-6 sm:p-10 overflow-hidden">
         <div className="absolute inset-0 bg-neural-grid opacity-40 lg:opacity-25 pointer-events-none" />
         <div className="absolute inset-0 bg-radial-aurora opacity-70 pointer-events-none" />
 
-        <div className="relative z-10 w-full max-w-md animate-fade-up">
+        <div className="relative z-10 mt-5 w-full max-w-md animate-fade-up">
           {/* Mobile Brand Header */}
           <div className="flex lg:hidden items-center justify-center gap-2.5 mb-7">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 p-[1px]">
@@ -93,14 +96,14 @@ export default function RegisterPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onChange={()=>setError('')} onSubmit={handleSubmit} className="space-y-4">
               <fieldset hidden={sent} disabled={sent} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1.5">Full Name</label>
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    name="name"
+                    aria-label="name" name="name"
                     type="text"
                     required
                     value={form.name}
@@ -116,7 +119,7 @@ export default function RegisterPage() {
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    name="email"
+                    aria-label="email" name="email"
                     type="email"
                     required
                     value={form.email}
@@ -132,7 +135,7 @@ export default function RegisterPage() {
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    name="password"
+                    aria-label="password" name="password"
                     type={showPassword ? 'text' : 'password'}
                     required
                     minLength={8}
@@ -152,19 +155,25 @@ export default function RegisterPage() {
                 </div>
               </div>
 
+              <Strength value={form.password}/>
               </fieldset>
+              {sent && <button type="button" className="quiet" disabled={loading} onClick={async()=>{
+                setLoading(true);try{await api.post('/auth/register/code',{email:form.email});setCode('');setError('');setResent(true);}
+                catch(e:any){setError(e.response?.data?.error || 'Delivery failed');}finally{setLoading(false);}
+              }}>Resend code</button>}
+              {resent && sent && <p role="status">New code requested.</p>}
               {sent && <div className="space-y-3 text-sm">
                 <label htmlFor="otp">Enter the six-digit code sent to {form.email}. It expires in 10 minutes.</label>
                 <input id="otp" autoFocus required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
                   className="w-full rounded-xl bg-slate-900 border border-slate-600 p-3 tracking-widest"
                   value={code} onChange={e => setCode(e.target.value)} />
                 <button type="button" disabled={loading} className="text-cyan-300" onClick={() => { setSent(false); setCode(''); setError(''); }}>
-                  Edit email or request another code after 60 seconds
+                  Edit email
                 </button>
               </div>}
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || new TextEncoder().encode(form.password).length>72}
                 className="w-full mt-2 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 disabled:opacity-60 text-white font-semibold py-2.5 rounded-xl transition-all shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2 text-sm group"
               >
                 {loading ? (

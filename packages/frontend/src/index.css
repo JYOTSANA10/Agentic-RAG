@@ -166,3 +166,19 @@
   border-color: rgba(148, 163, 184, 0.16);
   margin: 0.85rem 0;
 }
+
+@layer components {
+  .landing { @apply py-14 sm:py-20 border-b border-slate-800; }
+  .landing h2 { @apply text-3xl sm:text-4xl tracking-tight font-bold mb-8; }
+  .landing h3 { @apply text-lg font-semibold mt-6 mb-2; }
+  .landing p { @apply leading-7 text-slate-300; }
+  .field { @apply block w-full bg-slate-950 border border-slate-600 text-slate-100 rounded-lg p-2.5 mt-1 text-sm; }
+  .action { @apply inline-flex items-center justify-center rounded-lg px-4 py-2 bg-cyan-300 text-slate-950 font-semibold text-sm hover:bg-cyan-200 disabled:opacity-50; }
+  .quiet { @apply text-cyan-200 hover:text-white py-2 text-sm; }
+}
+:focus-visible { outline: 2px solid #67e8f9; outline-offset: 3px; }
+html { scroll-behavior:smooth; }
+dialog { max-height:90dvh; overflow:auto; }
+body { overflow-wrap:anywhere; }
+.text-slate-500 {color:#94a3b8}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

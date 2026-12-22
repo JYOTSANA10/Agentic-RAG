@@ -4,7 +4,16 @@ export class Run {
   inputTokens = 0;
   outputTokens = 0;
   modelCalls = 0;
-  signal = AbortSignal.timeout(30_000);
+  controller = new AbortController();
+  signal = AbortSignal.any([AbortSignal.timeout(30_000),this.controller.signal]);
+  intent = 'unknown';
+  retrieved = 0;
+  retrievalMs = 0;
+  internal = false;
+  web = false;
+  reason = '';
+  stage = '';
+  rewrites = 0;
   constructor(public progress: (stage: string) => void = () => {}) {}
   reserve(prompt: string, max: number) {
     this.signal.throwIfAborted();
@@ -27,6 +36,7 @@ export function redact(text: string) {
 // Search terms are assembled exclusively from public product names and topics.
 export function publicQuery(text: string) {
   if (/\b(policy|policies|internal|payroll|leave|reimbursement|confidential)\b/i.test(text)) return '';
+  if (/wi[- ]?fi/i.test(text)) return 'site:support.microsoft.com Windows Wi-Fi troubleshooting';
   const products = ['Microsoft Teams', 'Teams', 'Slack', 'Microsoft 365', 'Outlook', 'Gmail', 'Google Drive',
     'Zoom', 'Windows', 'macOS', 'Chrome', 'GitHub', 'Azure', 'AWS', 'VPN', 'DNS', 'WiFi', 'Linux'];
   const product = products.find(p => new RegExp('\\b' + p + '\\b', 'i').test(text));

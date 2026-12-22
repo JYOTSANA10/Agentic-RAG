@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import TicketActivity from '../TicketActivity';
+import { useState,useEffect,useRef } from 'react';
 import { Ticket, X, Loader2, LifeBuoy, Check, Copy } from 'lucide-react';
 import type { Ticket as TicketData } from '../../api/tickets';
 
@@ -7,19 +8,23 @@ interface TicketsModalProps {
   onClose: () => void;
   tickets: TicketData[] | null;
   loading: boolean;
+  refresh:()=>void;
 }
 
-type FilterTab = 'all' | 'open' | 'in_progress' | 'resolved';
+type FilterTab = 'reopened' | 'all' | 'open' | 'in_progress' | 'resolved';
 
-export default function TicketsModal({ open, onClose, tickets, loading }: TicketsModalProps) {
+export default function TicketsModal({ open, onClose, tickets, loading, refresh }: TicketsModalProps) {
   const [filter, setFilter] = useState<FilterTab>('all');
   const [copiedRef, setCopiedRef] = useState<string | null>(null);
 
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{if(open)dialog.current?.showModal();},[open]);
   if (!open) return null;
 
   const list = tickets ?? [];
   const counts = {
     all: list.length,
+    reopened:list.filter(t=>t.status==='reopened').length,
     open: list.filter((t) => t.status === 'open').length,
     in_progress: list.filter((t) => t.status === 'in_progress').length,
     resolved: list.filter((t) => t.status === 'resolved').length,
@@ -34,7 +39,7 @@ export default function TicketsModal({ open, onClose, tickets, loading }: Ticket
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <dialog ref={dialog} onCancel={onClose} className="bg-transparent text-slate-100 w-[96%] max-w-2xl backdrop:bg-black/70">
       <div className="glass-card rounded-2xl shadow-2xl shadow-black/70 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden animate-fade-up relative">
         <div className="absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-400/60 to-transparent" />
 
@@ -46,7 +51,7 @@ export default function TicketsModal({ open, onClose, tickets, loading }: Ticket
             </div>
             <div>
               <h3 className="font-bold text-white text-sm">IT Support Incident Tracker</h3>
-              <p className="text-[11px] text-slate-400">Real-time tickets escalated via Sentinel Copilot</p>
+              <p className="text-[11px] text-slate-400">Your requests and updates</p>
             </div>
           </div>
           <button
@@ -65,7 +70,7 @@ export default function TicketsModal({ open, onClose, tickets, loading }: Ticket
               { key: 'all', label: 'All Tickets' },
               { key: 'open', label: 'Open' },
               { key: 'in_progress', label: 'In Progress' },
-              { key: 'resolved', label: 'Resolved' },
+              { key: 'resolved', label: 'Resolved' },{key:'reopened',label:'Reopened'},
             ] as { key: FilterTab; label: string }[]
           ).map((tab) => (
             <button
@@ -102,7 +107,7 @@ export default function TicketsModal({ open, onClose, tickets, loading }: Ticket
               </p>
               <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
                 When an IT troubleshooting issue cannot be resolved automatically from the knowledge base, click{' '}
-                <strong className="text-slate-200">Create IT Ticket</strong> to escalate directly here.
+                <strong className="text-slate-200">Review IT ticket</strong> to escalate directly here.
               </p>
             </div>
           ) : (
@@ -129,7 +134,7 @@ export default function TicketsModal({ open, onClose, tickets, loading }: Ticket
                   className="p-4 rounded-xl bg-slate-900/75 border border-slate-800/90 hover:border-slate-700 transition-colors"
                 >
                   <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => handleCopyRef(t.ticketRef)}
                         className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-white bg-slate-950/80 border border-slate-800 hover:border-cyan-400/40 px-2 py-0.5 rounded-md transition-colors"
@@ -160,6 +165,7 @@ export default function TicketsModal({ open, onClose, tickets, loading }: Ticket
                     {t.question}
                     {t.resolution && <span className="block mt-2 text-emerald-300 break-words">Resolution · {t.resolution}</span>}
                   </p>
+                  <TicketActivity employee id={t.id} onChange={refresh}/>
                 </div>
               );
             })
@@ -176,6 +182,6 @@ export default function TicketsModal({ open, onClose, tickets, loading }: Ticket
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

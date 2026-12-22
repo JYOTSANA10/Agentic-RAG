@@ -1,18 +1,10 @@
-import { Request, Response, NextFunction } from 'express';
+import { ErrorRequestHandler } from 'express';
+import { StorageProblem } from '../../services/ingestion';
+import { MulterError } from 'multer';
 
-export function errorHandler(err: Error, _req: Request, res: Response, _next: NextFunction) {
-  const isDev = process.env.NODE_ENV !== 'production';
-
-  // Always log the full error server-side; include stack in dev
-  if (isDev) {
-    console.error('Unhandled error:', err.stack || err);
-  } else {
-    console.error('Unhandled error:', err.message || err);
-  }
-
-  res.status(500).json({
-    error: 'Internal server error',
-    // Expose message in dev; never expose stack in production
-    message: isDev ? err.message : undefined,
-  });
-}
+export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+  if (res.headersSent) return next(err);
+  if (err instanceof StorageProblem) res.status(err.status).json({error:err.message});
+  else if (err instanceof MulterError) res.status(413).json({error:'Choose one supported file up to 20 MB.'});
+  else res.status(err.status === 400 ? 400 : 500).json({error:'Request failed. Check the input and try again.'});
+};

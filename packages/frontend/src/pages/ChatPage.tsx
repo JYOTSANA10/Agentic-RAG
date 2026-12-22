@@ -41,11 +41,13 @@ export default function ChatPage() {
   const [historySearch, setHistorySearch] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
+  const request=useRef<AbortController>();
+  const [developer,setDeveloper]=useState(false);
   const [loading, setLoading] = useState(false);
   const [allowWeb, setAllowWeb] = useState(false);
   const [verified, setVerified] = useState('');
   const [stage, setStage] = useState('Reading your question');
-  const [draft, setDraft] = useState<{ msg: Message; question: string; description: string }>();
+  const [draft, setDraft] = useState<{ msg: Message; question: string; description: string; device:string; attempted:string; error:string; outcome:string }>();
   const [summarizing, setSummarizing] = useState(false);
   const ticketDialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -55,6 +57,12 @@ export default function ChatPage() {
   const [sidebarOpen, setSidebarOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
+  useEffect(()=>{
+    const media=window.matchMedia('(min-width: 1024px)');
+    const sync=()=>setSidebarOpen(media.matches);
+    media.addEventListener('change',sync);
+    return ()=>media.removeEventListener('change',sync);
+  },[]);
   const [ticketToast, setTicketToast] = useState<string | null>(null);
   const [errorToast, setErrorToast] = useState<string | null>(null);
   const [ticketLoading, setTicketLoading] = useState<Set<string>>(new Set());
@@ -63,6 +71,23 @@ export default function ChatPage() {
   const [ticketsLoading, setTicketsLoading] = useState(false);
   const [showTicketsModal, setShowTicketsModal] = useState(false);
 
+  async function editHistory(c:Conversation,action:string){
+    const path='/chat/conversations/'+c.id;
+    try{
+      if(action==='delete'){
+        if(!confirm('Delete this conversation and its messages? Submitted tickets stay available.'))return;
+        await api.delete(path);
+        if(conversationId===c.id)navigate('/chat');
+      } else if(action==='pin') await api.patch(path,{pinned:!c.pinned});
+      else {
+        const title=prompt('Conversation title',c.title)?.trim();
+        if(!title)return;
+        await api.patch(path,{title});
+      }
+      setConversations(await getConversations());
+    }catch{setErrorToast('Could not update history.');setTimeout(()=>setErrorToast(null),4000);}
+  }
+  useEffect(()=>()=>request.current?.abort(),[conversationId]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -84,7 +109,8 @@ export default function ChatPage() {
   }, [conversationId]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el=bottomRef.current;
+    if(el && (!verified || el.getBoundingClientRect().top<window.innerHeight+160)) el.scrollIntoView({behavior:'instant'});
   }, [messages, loading, verified]);
 
   // Auto-resize composer textarea smoothly
@@ -104,7 +130,9 @@ export default function ChatPage() {
   const handleSend = useCallback(
     async (customText?: string) => {
       const q = (customText || input).trim();
-      if (!q || loading) return;
+      if (!q || loading || request.current) return;
+      const active=new AbortController();
+      request.current=active;
       setInput('');
       setVerified('');
       setStage('Reading your question');
@@ -121,7 +149,7 @@ export default function ChatPage() {
       setMessages((p) => [...p, tempMsg]);
 
       try {
-        const result = await sendChat(q, conversationId, allowWeb, setStage, setVerified);
+        const result = await sendChat(q, conversationId, allowWeb, setStage, setVerified, active.signal);
         if (!conversationId) {
           navigate(`/chat/${result.conversationId}`, { replace: true });
           setConversations((p) => [
@@ -150,7 +178,7 @@ export default function ChatPage() {
           },
         ]);
       } catch (err: unknown) {
-        const errorMsg = err instanceof Error ? err.message : 'Please try again.';
+        const errorMsg = active.signal.aborted ? 'Generation stopped.' : err instanceof Error ? err.message : 'Please try again.';
         setMessages((p) => [
           ...p,
           {
@@ -163,6 +191,7 @@ export default function ChatPage() {
           },
         ]);
       } finally {
+        request.current=undefined;
         setLoading(false);
         inputRef.current?.focus();
       }
@@ -173,15 +202,20 @@ export default function ChatPage() {
   function handleEscalate(msg: Message) {
     const idx = messages.findIndex(m => m.id === msg.id);
     const question = messages[idx - 1]?.content || '';
-    setDraft({ msg, question: question.slice(0, 2000), description: question });
+    const device=question.match(/\b(?:windows(?: 1[01])?|macos|macbook|laptop|iphone|android|linux)\b/i)?.[0]||'';
+    const error=question.match(/(?:error|message)[: ]+([^.!?]+)/i)?.[1]||'';
+    const attempted=question.split(/[.!?]/).filter(s=>/tried|restarted|reinstalled|checked/i.test(s)).join('. ');
+    const next={msg,question:question.slice(0,150),description:question,device,error,attempted,outcome:''};
+    setDraft(next);
+    void summarize(next);
   }
 
-  async function summarize() {
-    if (!draft) return;
+  async function summarize(item=draft) {
+    if (!item) return;
     setSummarizing(true);
     try {
-      const { data } = await api.post('/tickets/draft', { messageId: draft.msg.id });
-      setDraft(prev => prev?.msg.id === draft.msg.id ? { ...prev, description: data.description } : prev);
+      const { data } = await api.post('/tickets/draft', { messageId: item.msg.id });
+      setDraft(prev => prev?.msg.id === item.msg.id ? { ...prev, description: data.description,attempted:[prev.attempted,data.attempted].filter(Boolean).join(' ').slice(0,300) } : prev);
     } catch {
       setErrorToast('Summary unavailable. You can enter details manually.');
       setTimeout(() => setErrorToast(null), 5000);
@@ -195,7 +229,7 @@ export default function ChatPage() {
       setTicketLoading(prev => new Set(prev).add(msg.id));
       try {
         const ticket = await createTicket({
-          question, description, messageId: msg.id, priority: msg.escalationPriority || 'P3',
+          question, description:[description,draft.device&&'Device · '+draft.device,draft.error&&'Error · '+draft.error,draft.attempted&&'Tried · '+draft.attempted,draft.outcome&&'Outcome · '+draft.outcome].filter(Boolean).join('\n'), messageId: msg.id, priority: msg.escalationPriority || 'P3',
         });
         setDraft(undefined);
         const priority = ticket.priority ?? 'P3';
@@ -237,7 +271,7 @@ export default function ChatPage() {
     }
   }
 
-  const openTicketCount = myTickets?.filter((t) => t.status === 'open').length ?? 0;
+  const openTicketCount = myTickets?.filter((t) => t.status !== 'resolved').length ?? 0;
   const userInitials = (user?.name || user?.email || 'U')
     .split(/\s+/)
     .map((p) => p[0])
@@ -276,7 +310,7 @@ export default function ChatPage() {
       )}
 
       {/* Sidebar */}
-      <aside
+      <aside aria-hidden={!sidebarOpen} style={{visibility:sidebarOpen?'visible':'hidden'}}
         className={`${
           sidebarOpen ? 'translate-x-0 w-72' : '-translate-x-full w-72 lg:translate-x-0 lg:w-0'
         } fixed lg:relative inset-y-0 left-0 z-40 transition-all duration-300 bg-[#080D1A]/95 backdrop-blur-xl border-r border-slate-800/80 flex flex-col overflow-hidden flex-shrink-0`}
@@ -346,17 +380,20 @@ export default function ChatPage() {
               {historySearch ? 'No matching sessions' : 'No conversations yet'}
             </p>
           ) : (
-            filteredConversations.map((c) => {
+            filteredConversations.map((c,i) => {
               const active = conversationId === c.id;
-              return (
-                <button
-                  key={c.id}
+              const date=new Date(c.updatedAt).toLocaleDateString();
+              const group=c.pinned?'Pinned':date;
+              const prev=filteredConversations[i-1];
+              return <div key={c.id}>
+                {(!prev || group!==(prev.pinned?'Pinned':new Date(prev.updatedAt).toLocaleDateString()))&&<p className="text-slate-400 text-xs pt-3 pl-2">{group}</p>}
+                <div className="flex items-center"><button disabled={loading}
                   onClick={() => {
                     if (loading) return;
                     navigate(`/chat/${c.id}`);
                     if (window.innerWidth < 1024) setSidebarOpen(false);
                   }}
-                  className={`w-full text-left px-3 py-2 rounded-xl text-xs transition-all flex items-center gap-2.5 group ${
+                  className={`flex-1 min-w-0 text-left px-3 py-2 rounded-xl text-xs transition-all flex items-center gap-2.5 group ${
                     active
                       ? 'bg-cyan-500/15 text-white border border-cyan-400/30 shadow-sm'
                       : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border border-transparent'
@@ -369,7 +406,9 @@ export default function ChatPage() {
                   />
                   <span className="truncate">{c.title}</span>
                 </button>
-              );
+                <select disabled={loading} aria-label={'Actions for '+c.title} value="" onChange={e=>editHistory(c,e.target.value)} className="w-10 text-xs bg-slate-900 text-slate-200 py-2">
+                  <option value="" disabled>•••</option><option value="rename">Rename</option><option value="pin">{c.pinned?'Unpin':'Pin'}</option><option value="delete">Delete</option>
+                </select></div></div>;
             })
           )}
         </div>
@@ -405,13 +444,12 @@ export default function ChatPage() {
             >
               <Settings className="w-4 h-4 text-indigo-400" />
               <span className="font-medium">Admin Console</span>
-              <span className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-400/25">
-                KB
-              </span>
+
             </button>
           )}
 
-          {/* User Identity Card */}
+          <div className="flex justify-between px-3"><button className="quiet" onClick={()=>navigate('/profile')}>Profile settings</button>
+          {user?.role==='admin'&&<button className="quiet" aria-pressed={developer} onClick={()=>setDeveloper(!developer)}>Developer {developer?'on':'off'}</button>}</div>
           <div className="mt-2 pt-2 border-t border-slate-800/80 flex items-center gap-2.5 px-2 py-1.5">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-700 to-slate-800 border border-slate-600/50 flex items-center justify-center text-xs font-bold text-cyan-300 flex-shrink-0">
               {userInitials}
@@ -481,7 +519,7 @@ export default function ChatPage() {
           {/* Interactive Web Fallback Toggle Switch */}
           <button
             type="button"
-            role="switch" aria-label="Allow public web search" disabled={loading}
+            role="switch" aria-label="Search the web" disabled={loading}
             aria-checked={allowWeb}
             onClick={() => setAllowWeb((v) => !v)}
             className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl border text-xs transition-all flex-shrink-0 ${
@@ -489,10 +527,10 @@ export default function ChatPage() {
                 ? 'bg-cyan-500/10 border-cyan-400/30 text-cyan-200'
                 : 'bg-slate-900/70 border-slate-800 text-slate-400'
             }`}
-            title="Allow searches using public product names and topics"
+            title="Only supported public product topics are sent. Company policies stay internal."
           >
             <Globe className={`w-3.5 h-3.5 ${allowWeb ? 'text-cyan-400' : 'text-slate-500'}`} />
-            <span className="font-medium">Web</span>
+            <span className="font-medium text-xs">Search the web</span>
             <span
               className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
                 allowWeb ? 'bg-cyan-500 justify-end' : 'bg-slate-700 justify-start'
@@ -505,15 +543,19 @@ export default function ChatPage() {
 
         {/* Message Stream */}
         <main className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 scrollbar-thin">
-          <div className="max-w-4xl mx-auto h-full">
+          <div className="max-w-4xl mx-auto min-h-full">
             {messages.length === 0 && !loading && (
               <EmptyStateWelcome onSelectPrompt={(q) => handleSend(q)} />
             )}
 
-            {messages.map((m) => (
+            {messages.map((m,i) => (
               <MessageBubble
                 key={m.id}
                 message={m}
+                developer={developer}
+                onAsk={handleSend}
+                prompt={messages[i-1]?.content}
+                disabled={loading}
                 onEscalate={handleEscalate}
                 ticketLoading={ticketLoading}
                 escalatedRef={escalatedTickets[m.id] || myTickets?.find(t => t.messageId === m.id)?.ticketRef}
@@ -535,12 +577,12 @@ export default function ChatPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask an IT question, check company policy, or report a technical incident..."
+                placeholder="Ask Sentinel…"
                 rows={1} maxLength={2000} aria-label="Ask Sentinel"
                 disabled={loading}
                 className="min-w-0 flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none disabled:opacity-60 max-h-40 scrollbar-thin"
               />
-              <button
+              {loading?<button className="quiet px-3" onClick={()=>request.current?.abort()}>Stop</button>:<button
                 onClick={() => handleSend()}
                 disabled={loading || !input.trim()}
                 className="bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 disabled:opacity-35 disabled:cursor-not-allowed text-white px-4 py-2.5 rounded-xl transition-all flex-shrink-0 shadow-lg shadow-cyan-500/20 flex items-center gap-2 text-xs font-semibold"
@@ -554,7 +596,7 @@ export default function ChatPage() {
                     <Send className="w-4 h-4" />
                   </>
                 )}
-              </button>
+              </button>}
             </div>
             <div className="flex items-center justify-between px-2 mt-2 text-[10px] font-mono text-slate-500">
               <span>Enter to send · Shift+Enter for newline</span>
@@ -573,13 +615,18 @@ export default function ChatPage() {
             <input required maxLength={2000} className="w-full mt-1 rounded-lg p-3 bg-slate-900" value={draft.question}
               onChange={e => setDraft({ ...draft, question: e.target.value })} />
           </label>
-          <button type="button" className="text-cyan-300" disabled={summarizing} onClick={summarize}>
+          <button type="button" className="text-cyan-300" disabled={summarizing} onClick={()=>summarize()}>
             {summarizing ? 'Preparing summary…' : 'Summarize my recent messages with AI'}
           </button>
-          <label className="block">Details and steps tried
-            <textarea required maxLength={5000} rows={5} disabled={summarizing} className="w-full mt-1 rounded-lg p-3 bg-slate-900"
+          <label className="block">Problem description
+            <textarea required maxLength={3500} rows={3} disabled={summarizing} className="w-full mt-1 rounded-lg p-3 bg-slate-900"
               value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} />
           </label>
+          <p>Suggested priority · {draft.msg.escalationPriority || 'P3'} · Conversation linked</p>
+          {(['device','error','attempted','outcome'] as const).map(key=><label className="block" key={key}>
+            {{device:'Device',error:'Error message',attempted:'Steps attempted',outcome:'Current outcome'}[key]}
+            <input className="field" maxLength={300} placeholder="Unknown" value={draft[key]} onChange={e=>setDraft({...draft,[key]:e.target.value})}/>
+          </label>)}
           {errorToast && <p role="alert" className="text-amber-300">{errorToast}</p>}
           <div className="flex justify-between">
             <button type="button" onClick={() => setDraft(undefined)}>Cancel</button>
@@ -592,6 +639,7 @@ export default function ChatPage() {
       <TicketsModal
         open={showTicketsModal}
         onClose={() => setShowTicketsModal(false)}
+        refresh={handleMyTickets}
         tickets={myTickets}
         loading={ticketsLoading}
       />

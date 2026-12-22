@@ -8,4 +8,7 @@ packages/backend/uploads/*
 .git
 .env
 packages/backend/.env
-
+**/*.db
+**/*.db-*
+**/.env.*
+qa/

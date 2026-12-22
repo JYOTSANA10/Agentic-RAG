@@ -42,13 +42,14 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex bg-[#060913] text-slate-100">
       <BrandShowcasePanel />
+      <Link to="/" className="absolute top-3 left-4 z-20 lg:hidden text-cyan-200 text-sm">← Home</Link>
 
       {/* Right Auth Panel */}
       <div className="flex-1 relative flex flex-col items-center justify-center p-6 sm:p-10 overflow-hidden">
         <div className="absolute inset-0 bg-neural-grid opacity-40 lg:opacity-25 pointer-events-none" />
         <div className="absolute inset-0 bg-radial-aurora opacity-70 pointer-events-none" />
 
-        <div className="relative z-10 w-full max-w-md animate-fade-up">
+        <div className="relative z-10 mt-5 w-full max-w-md animate-fade-up">
           {/* Mobile Brand Header */}
           <div className="flex lg:hidden items-center justify-center gap-2.5 mb-7">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 p-[1px]">
@@ -76,6 +77,7 @@ export default function LoginPage() {
               </p>
             </div>
 
+            {location.search.includes('expired') && <p className="text-amber-200">Session expired. Sign in again.</p>}
             {error && (
               <div className="mb-5 flex items-start gap-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 px-4 py-3 text-xs text-rose-200">
                 <AlertCircle className="w-4 h-4 text-rose-400 flex-shrink-0 mt-0.5" />
@@ -83,13 +85,13 @@ export default function LoginPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onChange={()=>setError('')} onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1.5">Work Email</label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    type="email"
+                    aria-label="Work Email" autoComplete="email" type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -104,7 +106,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    type={showPassword ? 'text' : 'password'}
+                    aria-label="Password" autoComplete="current-password" type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -140,6 +142,7 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
+            <Link to="/forgot" className="quiet inline-block">Forgot password?</Link>
 
             <div className="mt-6 pt-5 border-t border-slate-800/80 text-center">
               <p className="text-xs text-slate-400">

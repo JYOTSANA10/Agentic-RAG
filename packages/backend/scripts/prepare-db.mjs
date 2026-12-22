@@ -1,3 +1,4 @@
+import './storage.cjs';
 import { PrismaClient } from '@prisma/client';
 
 // On an existing SQLite database Prisma flags any new unique constraint.

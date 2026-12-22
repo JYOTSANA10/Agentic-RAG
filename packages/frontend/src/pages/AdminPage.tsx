@@ -1,3 +1,4 @@
+import api from '../api/client';
 import TicketQueue from '../components/TicketQueue';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -20,7 +21,7 @@ import {
   Cpu,
 } from 'lucide-react';
 import {
-  getDocuments,
+
   uploadDocument,
   deleteDocument,
   getAuditLogs,
@@ -28,7 +29,7 @@ import {
   type AuditLog,
 } from '../api/admin';
 
-type Tab = 'tickets' | 'documents' | 'audit';
+type Tab = 'overview'|'analytics'|'gaps'| 'tickets' | 'documents' | 'audit';
 type SourceFilter = 'all' | 'internal' | 'web' | 'none';
 
 const formatBytes = (b: number) =>
@@ -50,7 +51,18 @@ function getFileExtensionBadge(filename: string) {
 
 export default function AdminPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('documents');
+  const [tab, setTab] = useState<Tab>('overview');
+  type Metrics=Record<string,number|string>;
+  const [summary,setSummary]=useState<{overview:Metrics;technical:Metrics;gaps:{topic:string;last:string;count:number;examples:string[];addressed:boolean}[]}>();
+  const [demo,setDemo]=useState(false);
+  const [checks,setChecks]=useState<Record<string,string>>({});
+  const [replace,setReplace]=useState('');
+  const [progress,setProgress]=useState(0);
+  const [date,setDate]=useState('');
+  const [outcome,setOutcome]=useState('');
+  const [failed,setFailed]=useState(false);
+  const [preview,setPreview]=useState('');
+  const previewDialog=useRef<HTMLDialogElement>(null);
   const [docs, setDocs] = useState<Document[]>([]);
   const [ratings, setRatings] = useState({ helpful: 0, unhelpful: 0 });
   const [logs, setLogs] = useState<AuditLog[]>([]);
@@ -62,9 +74,16 @@ export default function AdminPage() {
   const [dragActive, setDragActive] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
+  const [refreshing, setRefreshing] = useState(true);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(()=>{
+    const input=fileRef.current;
+    const cancel=()=>setReplace('');
+    input?.addEventListener('cancel',cancel);
+    return ()=>input?.removeEventListener('cancel',cancel);
+  },[tab,refreshing]);
 
   function showToast(type: 'success' | 'error', msg: string) {
     setToast({ type, msg });
@@ -72,52 +91,46 @@ export default function AdminPage() {
   }
 
   async function loadInitialData() {
-    setRefreshing(true);
+    setRefreshing(true); setFailed(false);
     try {
-      const [docsData, logsData] = await Promise.all([
-        getDocuments(),
-        getAuditLogs(logPage),
-      ]);
-      setDocs(docsData);
+      const params=new URLSearchParams();
+      if(sourceFilter!=='all')params.set('source',sourceFilter);
+      if(outcome)params.set('outcome',outcome);
+      if(date)params.set('date',date);
+      const [{data},stats,logsData]=await Promise.all([api.get('/documents'),api.get('/audit/summary'),getAuditLogs(logPage,params.toString())]);
+      setDocs(data.documents);setDemo(data.demo);setSummary(stats.data);
       setRatings({ helpful: logsData.helpful, unhelpful: logsData.unhelpful });
-      setLogs(logsData.logs);
-      setLogPages(logsData.pages);
-      setLogTotal(logsData.total);
-    } catch {
-      showToast('error', 'Failed to refresh telemetry data');
-    } finally {
-      setRefreshing(false);
-    }
+      setLogs(logsData.logs);setLogPages(logsData.pages);setLogTotal(logsData.total);
+    } catch { setFailed(true); }
+    finally { setRefreshing(false); }
   }
-
-  useEffect(() => {
-    loadInitialData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (tab === 'audit') {
-      getAuditLogs(logPage)
-        .then((d) => {
-          setRatings({ helpful: d.helpful, unhelpful: d.unhelpful });
-          setLogs(d.logs);
-          setLogPages(d.pages);
-          setLogTotal(d.total);
-        })
-        .catch(() => showToast('error', 'Failed to load audit logs'));
-    }
-  }, [tab, logPage]);
+  useEffect(()=>{loadInitialData();},[logPage,date,outcome,sourceFilter]);
+  async function action(url:string,body?:object){
+    setUploading(true);
+    try{
+      const {data}=await api.post(url,body);
+      if(url.endsWith('/check'))setChecks(prev=>({...prev,[url]:data.matches?'Verified':'Missing vectors. Re-index.'}));
+      else {setChecks({});showToast('success','Update saved');}
+    }catch(e:any){showToast('error',e.response?.data?.error||'Storage unavailable. Check status and retry.');}
+    finally{setUploading(false);await loadInitialData();}
+  }
+  async function inspect(id:string){
+    try{
+      setPreview((await api.get('/documents/'+id+'/preview')).data.text);previewDialog.current?.showModal();
+    }catch{showToast('error','Text unavailable. Re-upload the original file.');}
+  }
 
   async function processFileUpload(file: File) {
     setUploading(true);
     try {
-      await uploadDocument(file);
-      showToast('success', `"${file.name}" embedded and indexed in Pinecone`);
-      setDocs(await getDocuments());
+      setProgress(0);await uploadDocument(file,replace,setProgress);
+      showToast('success', `"${file.name}" indexed`);
+      setChecks({});
     } catch (err: any) {
       showToast('error', err.response?.data?.error || 'Document ingestion failed');
     } finally {
       setUploading(false);
+      setReplace(""); await loadInitialData();
       if (fileRef.current) fileRef.current.value = '';
     }
   }
@@ -131,7 +144,7 @@ export default function AdminPage() {
     e.preventDefault();
     setDragActive(false);
     const file = e.dataTransfer.files?.[0];
-    if (file && !uploading) processFileUpload(file);
+    if (file && !uploading && !replace) processFileUpload(file);
   }
 
   async function handleDelete(id: string, name: string) {
@@ -144,28 +157,21 @@ export default function AdminPage() {
     } catch {
       showToast('error', 'Failed to delete document');
     } finally {
-      setDeletingId(null);
+      setDeletingId(null);await loadInitialData();
     }
   }
 
   const telemetryStats = useMemo(() => {
-    const totalChunks = docs.reduce((s, d) => s + d.chunkCount, 0);
-    const totalBytes = docs.reduce((s, d) => s + d.sizeBytes, 0);
-    const avgLatency =
-      logs.length > 0
-        ? Math.round(logs.reduce((s, l) => s + l.latencyMs, 0) / logs.length)
-        : null;
-    const internalCount = logs.filter((l) => l.sourceType === 'internal').length;
-    const kbRate = logs.length > 0 ? Math.round((internalCount / logs.length) * 100) : null;
-
-    return { totalChunks, totalBytes, avgLatency, kbRate };
-  }, [docs, logs]);
-
-  const filteredLogs = useMemo(() => {
-    if (sourceFilter === 'all') return logs;
-    return logs.filter((l) => l.sourceType === sourceFilter);
-  }, [logs, sourceFilter]);
-
+    const ready=docs.filter(d=>d.status==="ready");
+    const totalChunks = ready.reduce((s, d) => s + d.chunkCount, 0);
+    const totalBytes = ready.reduce((s, d) => s + d.sizeBytes, 0);
+    return {'Indexed documents':ready.length,'Vector chunks':totalChunks,'Corpus size':formatBytes(totalBytes)};
+  },[docs]);
+  const filteredLogs=logs;
+  function cards(items:Record<string,string|number>){
+    return <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">{Object.entries(items).map(([key,v])=>
+      <div className="glass-card p-5 rounded-2xl" key={key}><p className="text-slate-300 text-sm">{key}</p><b className="block mt-3 text-2xl text-cyan-200">{v}</b></div>)}</div>
+  }
   return (
     <div className="min-h-screen bg-[#060913] text-slate-100 relative overflow-x-hidden">
       <div className="absolute inset-0 bg-neural-grid opacity-35 pointer-events-none" />
@@ -203,20 +209,20 @@ export default function AdminPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-bold text-base sm:text-lg text-white tracking-tight">
-                  Knowledge &amp; Telemetry Console
+                  Sentinel administration
                 </h1>
                 <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-400/30">
                   <ShieldCheck className="w-3 h-3" /> ADMIN
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Manage Pinecone vector embeddings, document ingestion &amp; query audit logs
+                Support operations and company guides
               </p>
             </div>
           </div>
 
           <button
-            onClick={loadInitialData}
+            aria-label="Refresh" onClick={loadInitialData}
             disabled={refreshing}
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/80 border border-slate-800 hover:border-slate-700 text-xs font-medium text-slate-300 hover:text-white transition-colors disabled:opacity-50"
           >
@@ -227,103 +233,46 @@ export default function AdminPage() {
       </header>
 
       <main className="relative z-10 max-w-6xl mx-auto px-5 sm:px-8 py-7 space-y-6">
-        {/* KPI Bento Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="glass-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Indexed Documents</span>
-              <Database className="w-4 h-4 text-cyan-400" />
-            </div>
-            <p className="text-2xl font-bold text-white font-mono">{docs.length}</p>
-            <p className="text-[11px] text-slate-500 mt-1">Deduplicated by SHA-256</p>
-          </div>
-
-          <div className="glass-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Vector Chunks</span>
-              <Layers className="w-4 h-4 text-emerald-400" />
-            </div>
-            <p className="text-2xl font-bold text-white font-mono">
-              {telemetryStats.totalChunks.toLocaleString()}
-            </p>
-            <p className="text-[11px] text-slate-500 mt-1">384d BGE-Small embeddings</p>
-          </div>
-
-          <div className="glass-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Corpus Volume</span>
-              <HardDrive className="w-4 h-4 text-indigo-400" />
-            </div>
-            <p className="text-2xl font-bold text-white font-mono">
-              {formatBytes(telemetryStats.totalBytes)}
-            </p>
-            <p className="text-[11px] text-slate-500 mt-1">PDF · DOCX · MD · TXT</p>
-          </div>
-
-          <div className="glass-card rounded-2xl p-4">
-            <div className="flex items-center justify-between text-slate-400 mb-2">
-              <span className="text-xs font-medium">Query Telemetry</span>
-              <Activity className="w-4 h-4 text-amber-400" />
-            </div>
-            <p className="text-2xl font-bold text-white font-mono">
-              {telemetryStats.avgLatency !== null ? `${telemetryStats.avgLatency}ms` : '—'}
-            </p>
-            <p className="text-[11px] text-slate-500 mt-1">
-              {telemetryStats.kbRate !== null
-                ? `${telemetryStats.kbRate}% KB grounded · ${logTotal} total`
-                : 'No queries recorded yet'}
-            </p>
-          </div>
-        </div>
-
-        {/* Segmented Tabs */}
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="inline-flex flex-wrap gap-1 bg-slate-900/80 border border-slate-800 rounded-xl p-1">
-            {(
-              [
-                { id: 'documents', label: `Knowledge Base (${docs.length})` },
-                { id: 'tickets', label: 'IT tickets' },
-                { id: 'audit', label: `Query Audit Log (${logTotal})` },
-              ] as { id: Tab; label: string }[]
-            ).map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  tab === t.id
-                    ? 'bg-gradient-to-r from-cyan-500 to-indigo-600 text-white shadow-md shadow-cyan-500/15'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          {tab === 'audit' && (
-            <div className="flex items-center gap-1.5">
-              {(['all', 'internal', 'web', 'none'] as SourceFilter[]).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setSourceFilter(f)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono uppercase border transition-colors ${
-                    sourceFilter === f
-                      ? 'bg-cyan-500/15 text-cyan-300 border-cyan-400/35'
-                      : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200'
-                  }`}
-                >
-                  {f}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
+        <nav className="flex flex-wrap gap-2">
+          {(['overview','documents','tickets','gaps','analytics','audit'] as Tab[]).map((id,i)=><button key={id}
+            aria-pressed={tab===id} className={tab===id?'action':'quiet px-3'} onClick={()=>setTab(id)}>
+            {['Overview','Knowledge Base','IT Tickets','Knowledge Gaps','Analytics','Audit Logs'][i]}</button>)}
+        </nav>
+        {refreshing?<p className="animate-pulse rounded-xl p-6 bg-slate-900" role="status">Loading workspace…</p>:failed||!summary?<p role="alert">Storage unavailable. <button className="quiet" onClick={loadInitialData}>Retry</button></p>:<>
+        {tab==='overview'&&<>
+          {cards(summary.overview)}
+          {!docs.some(d=>d.status==='ready')&&<button className="action" onClick={()=>setTab('documents')}>Set up company guides</button>}
+          <p className="text-sm text-slate-300">Questions exclude casual conversation and legacy rows. Open tickets include all unresolved requests. Self-service requires an explicit confirmation on a sourced answer without a linked ticket.</p>
+        </>}
+        {tab==='analytics'&&<>{cards({...telemetryStats,...summary.technical})}
+          <p>Answer ratings · {ratings.helpful} helpful · {ratings.unhelpful} unhelpful</p>
+          {ratings.helpful+ratings.unhelpful>1&&<progress className="w-full accent-cyan-300" aria-label="Helpful ratings" value={ratings.helpful} max={ratings.helpful+ratings.unhelpful}/>}
+          <p className="text-sm text-slate-300">Model usage covers chat questions. Mean retrieval includes recorded nonzero internal search times. Document totals use the currently indexed catalog. Verify individual vectors in Knowledge Base.</p></>}
+        {tab==='gaps'&&<div className="space-y-3">
+          {!summary.gaps.length&&<p>No unanswered or negatively rated questions yet.</p>}
+          {summary.gaps.map(g=><article key={g.topic} className="glass-card rounded-xl p-5 space-y-2">
+            <h2 className="font-semibold">Review guidance for “{g.topic}”</h2>
+            <p className="text-sm text-slate-400">{g.count} questions · Last asked {new Date(g.last).toLocaleString()} · {g.addressed?'Addressed':'Needs review'}</p>
+            {g.examples.map(q=><p key={q}>{q}</p>)}
+            <button className="quiet mr-5" onClick={()=>setTab('documents')}>Upload guide</button>
+            {!g.addressed&&<button className="quiet" disabled={uploading} onClick={()=>action('/audit/address',{topic:g.topic})}>Mark addressed</button>}
+          </article>)}
+        </div>}
+        {tab==='audit'&&<div className="grid sm:grid-cols-3 gap-3">
+          <select className="field" aria-label="Source" value={sourceFilter} onChange={e=>{setSourceFilter(e.target.value as SourceFilter);setLogPage(1);}}>
+            <option value="all">All sources</option>{['internal','web','none'].map(o=><option key={o}>{o}</option>)}</select>
+          <select className="field" aria-label="Outcome" value={outcome} onChange={e=>{setOutcome(e.target.value);setLogPage(1);}}>
+            <option value="">All outcomes</option>{['answered','unanswered','clarify','conversation','provider_error','legacy'].map(o=><option key={o}>{o}</option>)}</select>
+          <input className="field" type="date" aria-label="UTC date" value={date} onChange={e=>{setDate(e.target.value);setLogPage(1);}}/>
+        </div>}
+        <dialog ref={previewDialog} className="bg-slate-950 rounded-xl text-slate-200 p-6 w-[94%] max-w-2xl backdrop:bg-black/70"><button className="action" onClick={()=>previewDialog.current?.close()}>Close preview</button><p className="whitespace-pre-wrap mt-4">{preview}</p></dialog>
         {tab === 'tickets' && <TicketQueue />}
         {/* Documents Tab */}
         {tab === 'documents' && (
           <div className="space-y-5">
-            {/* Drag-and-Drop Zone */}
+            {cards(telemetryStats)}
+            {demo&&<button disabled={uploading} className="action" onClick={()=>action('/documents/sample')}>Load sample documents</button>}
+            {replace&&<button className="quiet" onClick={()=>setReplace('')}>Cancel replacement</button>}
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -347,7 +296,7 @@ export default function AdminPage() {
 
               <h3 className="text-sm font-semibold text-white mb-1">
                 {uploading
-                  ? 'Chunking, embedding & upserting vectors into Pinecone...'
+                  ? (progress>0&&progress<100?'Uploading '+progress+'%':'Processing documents…')
                   : 'Drag & drop an enterprise document, or browse'}
               </h3>
               <p className="text-xs text-slate-400 mb-5">
@@ -389,7 +338,7 @@ export default function AdminPage() {
                   return (
                     <div
                       key={d.id}
-                      className="glass-card rounded-xl px-4 py-3.5 flex items-center gap-3.5 hover:border-slate-700 transition-colors"
+                      className="glass-card rounded-xl px-4 py-3.5 flex flex-wrap items-center gap-3.5 hover:border-slate-700 transition-colors"
                     >
                       <div
                         className={`px-2.5 py-1.5 rounded-lg border text-[10px] font-mono font-bold flex-shrink-0 ${getFileExtensionBadge(
@@ -406,10 +355,17 @@ export default function AdminPage() {
                           <span>·</span>
                           <span>{formatBytes(d.sizeBytes)}</span>
                           <span>·</span>
-                          <span>{new Date(d.createdAt).toLocaleDateString()}</span>
+                          <span>{new Date(d.modified||d.createdAt).toLocaleDateString()} · {d.owner||'Unknown owner'}</span>
+                          <span>{d.status} {d.error} {checks['/documents/'+d.id+'/check']}</span>
                         </div>
                       </div>
 
+                      <div className="flex gap-3 flex-wrap w-full">
+                        {d.status==='ready'&&<><button className="quiet" onClick={()=>inspect(d.id)}>Preview</button>
+                        <button disabled={uploading} className="quiet" onClick={()=>action('/documents/'+d.id+'/check')}>Check vectors</button></>}
+                        <button disabled={uploading} className="quiet" onClick={()=>{setReplace(d.id);fileRef.current?.click()}}>Replace</button>
+                        <button disabled={uploading} className="quiet" onClick={()=>action('/documents/'+d.id+'/retry')}>{d.status==='failed'?'Retry':'Re-index'}</button>
+                      </div>
                       {isConfirming ? (
                         <div className="flex items-center gap-1.5 flex-shrink-0">
                           <button
@@ -484,6 +440,7 @@ export default function AdminPage() {
                       </div>
 
                       <div className="flex items-center gap-4 text-[11px] font-mono text-slate-400 flex-wrap">
+                        <span>{l.intent} · {l.method} → {l.outcome} {l.reason} · {l.retrieved} passages · {l.retrievalMs}ms retrieval</span>
                         {l.user && <span className="text-slate-300">{l.user.name}</span>}
                         <span className={`flex items-center gap-1 ${latencyColor}`}>
                           <Clock className="w-3 h-3" />
@@ -527,6 +484,7 @@ export default function AdminPage() {
             )}
           </div>
         )}
+        </>}
       </main>
     </div>
   );

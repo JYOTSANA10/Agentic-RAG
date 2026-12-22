@@ -1,3 +1,4 @@
+import './storage.cjs';
 // Run this ONCE after db:push to create your first admin user
 // Usage: node scripts/create-admin.mjs
 

@@ -9,7 +9,11 @@ export interface Ticket {
   question?: string;
   description?: string;
   priority: 'P1' | 'P2' | 'P3' | 'P4';
-  status: 'open' | 'in_progress' | 'resolved';
+  events?: {actor:string;createdAt:string;detail:string}[];
+  conversationId?:string;
+  updatedAt?:string;
+  rating?:string;
+  status: 'reopened' | 'open' | 'in_progress' | 'resolved';
   createdAt: string;
 }
 

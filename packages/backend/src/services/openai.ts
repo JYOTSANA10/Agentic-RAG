@@ -48,6 +48,8 @@ export function getChatModel(temperature = 0.2, max = 800) {
         if (!content.trim()) throw new Error('No model output');
         return { content };
       } catch (err: any) {
+        const run=current.getStore();
+        if(run) run.reason = err.status===429 ? 'rate_limit' : err.message==='Workflow budget reached' ? 'budget' : err.status ? 'model_http_'+err.status : 'model_unavailable';
         throw new Error('Model unavailable or request limit reached');
       }
     },

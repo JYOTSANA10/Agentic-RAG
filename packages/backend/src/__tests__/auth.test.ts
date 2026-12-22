@@ -107,7 +107,7 @@ describe('authenticateToken Middleware Security', () => {
 
     expect(prisma.user.findUnique).toHaveBeenCalledWith({
       where: { id: 'deleted-user-uuid' },
-      select: { id: true, role: true },
+      select: { id: true, role: true, sessionVersion:true },
     });
     expect(res.statusCode).toBe(401);
     expect(res.body).toEqual({

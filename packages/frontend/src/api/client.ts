@@ -14,9 +14,9 @@ api.interceptors.response.use(
   async (err) => {
     const config = err.config;
 
-    if (!config?.url?.startsWith('/auth/') && [401, 403].includes(err.response?.status)) {
+    if (config?.url !== '/auth/login' && err.response?.status === 401) {
       useAuthStore.getState().logout();
-      window.location.href = '/login';
+      window.location.href = '/login?expired=1';
       return Promise.reject(err);
     }
 

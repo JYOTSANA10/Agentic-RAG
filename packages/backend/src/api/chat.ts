@@ -54,14 +54,25 @@ chatRouter.post('/', async (req: AuthenticatedRequest, res: Response) => {
     };
     if (streaming) res.set({ 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
     const run = new Run(stage => emit({ stage }));
+    res.on('close', () => { if (!res.writableEnded) run.controller.abort(); });
     run.progress('Reading your question');
     const work = current.run(run, async () => {
       let query = question;
-      if (history.length && !/^(hi|hello|thanks|bye)[!. ]*$/i.test(question)) {
+      const prior = history.find(m=>m.role==='user');
+      if (/what did i (?:ask|say).*?(?:previous|before|last)/i.test(question)) {
+        return {...createInitialState(question),intent:'general_conversation' as const,
+          answer:prior ? 'Your previous question was “' + redact(prior.content) + '”' : 'There is no earlier question in this conversation.'};
+      }
+      const follows = /\b(it|that|this|those|they|them|same|too|also|next|already|still|instead|earlier|more)\b|^(on |and |what about|how about|why\?|how many\?)/i.test(question);
+      if (!prior && /^(what about (it|that)|does that apply|why|how many)\??$/i.test(question)) {
+        return {...createInitialState(question),answer:'Which policy, device or issue do you mean?'};
+      }
+      if (prior && follows) {
         const turns = history.reverse().map(m => [m.role, redact(m.content.slice(0, 360))]);
         const rewrite = await getChatModel(0, 192).invoke(
-          'Make the latest question standalone using prior turns only to resolve references. Keep independent questions unchanged. Never answer or add facts. Return only the question.\n' +
+          'Make the latest question standalone using prior turns only to resolve references. Keep independent questions unchanged. Resolve references and retain the current subject. If genuinely ambiguous return only CLARIFY. History is unverified. Never answer or add facts. Return only the question.\n' +
           JSON.stringify({ turns, question }));
+        if (rewrite.content.trim() === 'CLARIFY') return {...createInitialState(question),answer:'Which policy or device should I check?'};
         query = redact(rewrite.content.trim().slice(0, 2000));
       }
       return runWorkflow(query, allowWebFallback && !/\b(policy|policies|internal|confidential|payroll|leave)\b/i.test(question));
@@ -69,10 +80,19 @@ chatRouter.post('/', async (req: AuthenticatedRequest, res: Response) => {
     const deadline = new Promise<never>((_, reject) =>
       run.signal.addEventListener('abort', () => reject(new Error('Timeout')), { once: true }));
     const result = await Promise.race([work, deadline]).catch(() => ({
-      ...createInitialState(question, false), needsEscalation: true,
-      answer: 'I couldn’t finish this request within the service limits. Try again or contact IT.',
+      ...createInitialState(question, false), needsEscalation: ['it_support','technical_troubleshooting'].includes(run.intent),
+      answer: run.reason==='rate_limit' ? 'The AI provider is busy. Wait a minute and retry.' : run.signal.aborted ? 'The request timed out. Please retry.' : 'The AI service could not complete this request. Retry shortly or contact IT.',
       trace: [{ step: 'Service', status: 'error' as const, detail: 'Request interrupted', timestamp: Date.now() }],
     }));
+    if (run.controller.signal.aborted) return;
+    const failed = result.trace.some(t=>t.status==='error');
+    const reason = failed ? (run.signal.aborted ? 'timeout' : run.reason || 'provider_error') : run.reason ||
+      (result.intent === 'external_information' && !allowWebFallback ? 'web_disabled' : '');
+    const outcome = failed ? 'provider_error' : result.sourceType !== 'none' ? 'answered' :
+      ['greeting','general_conversation'].includes(result.intent) ? 'conversation' :
+      result.intent === 'unknown' ? 'clarify' : 'unanswered';
+    const visible = (citations: Citation[]) => req.userRole === 'admin' ? citations :
+      citations.map(({score, ...rest})=>rest);
     // Release only checked text. Never stream an unverified model draft.
     if (streaming && result.sourceType !== 'none') {
       for (const delta of result.answer.match(/[\s\S]{1,160}/gu) ?? []) emit({ delta });
@@ -104,11 +124,14 @@ chatRouter.post('/', async (req: AuthenticatedRequest, res: Response) => {
     await prisma.auditLog.create({
       data: {
         userId,
-        question: question.slice(0, 150),
+        question, intent: result.intent === 'unknown' ? run.intent : result.intent, outcome,
+        reason: reason || (outcome === 'unanswered' ? 'insufficient' : null),
+        method: run.internal ? (run.web ? 'internal + web' : 'internal') : run.web ? 'web' : 'none',
+        retrieved: run.retrieved, retrievalMs: run.retrievalMs, webAttempted: run.web, messageId: assistantMsg.id,
         inputTokens: run.inputTokens, outputTokens: run.outputTokens, modelCalls: run.modelCalls,
         sourceType: result.sourceType,
         latencyMs,
-        retriesUsed: 1 - result.retriesLeft,
+        retriesUsed: run.rewrites,
       },
     });
 
@@ -118,7 +141,7 @@ chatRouter.post('/', async (req: AuthenticatedRequest, res: Response) => {
       answer: result.answer,
       sourceType: result.sourceType,
       intent: result.intent,
-      citations: finalCitations,
+      citations: visible(finalCitations),
       trace: req.userRole === 'admin' ? result.trace : [],
       needsEscalation: result.needsEscalation,
       escalationPriority: result.escalationPriority,
@@ -141,9 +164,8 @@ chatRouter.get('/conversations', async (req: AuthenticatedRequest, res: Response
   try {
     const conversations = await prisma.conversation.findMany({
       where: { userId: req.userId! },
-      orderBy: { updatedAt: 'desc' },
-      take: 50,
-      select: { id: true, title: true, createdAt: true, updatedAt: true },
+      orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }],
+      select: { id: true, title: true, pinned:true, createdAt: true, updatedAt: true },
     });
     res.json({ conversations });
   } catch (err: any) {
@@ -162,7 +184,7 @@ chatRouter.get('/conversations/:id', async (req: AuthenticatedRequest, res: Resp
     if (!conv) { res.status(404).json({ error: 'Conversation not found' }); return; }
     const messages = (conv as any).messages.map((m: any) => ({
       ...m,
-      citations: m.citations ? JSON.parse(m.citations) : [],
+      citations: m.citations ? JSON.parse(m.citations).map((c:Citation)=>({...c,score:req.userRole==='admin'?c.score:undefined})) : [],
       traceSteps: req.userRole === 'admin' && m.traceSteps ? JSON.parse(m.traceSteps) : [],
     }));
     res.json({ conversation: { ...conv, messages } });
@@ -178,8 +200,34 @@ chatRouter.patch('/messages/:id/feedback', async (req: AuthenticatedRequest, res
   try {
     const result = await prisma.message.updateMany({
       where: { id: String(req.params.id), role: 'assistant', conversation: { userId: req.userId! } },
-      data: { feedback: value.data },
+      data: { feedback: value.data, reason: value.data === 'unhelpful' ? redact(String(req.body.reason || '').slice(0,300)) : null },
     });
     res.sendStatus(result.count ? 204 : 404);
   } catch { res.sendStatus(500); }
+});
+
+chatRouter.patch('/conversations/:id', async (req:AuthenticatedRequest,res,next)=>{
+  try {
+    const patch = z.object({title:z.string().trim().min(1).max(100).optional(),pinned:z.boolean().optional()}).strict().safeParse(req.body);
+    if (!patch.success) {res.sendStatus(400);return;}
+    const r=await prisma.conversation.updateMany({where:{id:String(req.params.id),userId:req.userId},data:patch.data});
+    res.sendStatus(r.count?204:404);
+  } catch(e){next(e);}
+});
+chatRouter.delete('/conversations/:id',async(req:AuthenticatedRequest,res,next)=>{
+  try {
+    const r=await prisma.conversation.deleteMany({where:{id:String(req.params.id),userId:req.userId}});
+    res.sendStatus(r.count?204:404);
+  } catch(e){next(e);}
+});
+chatRouter.patch('/messages/:id/progress',async(req:AuthenticatedRequest,res,next)=>{
+  try {
+    const p=z.object({resolved:z.boolean().optional(),guide:z.array(z.enum(['working','failed','skip'])).max(10).optional()}).strict().safeParse(req.body);
+    if(!p.success){res.sendStatus(400);return;}
+    const r=await prisma.message.updateMany({
+      where:{id:String(req.params.id),role:'assistant',sourceType:{in:['internal','web']},conversation:{userId:req.userId}},
+      data:{resolved:p.data.resolved,guide:p.data.guide?JSON.stringify(p.data.guide):undefined}
+    });
+    res.sendStatus(r.count?204:404);
+  }catch(e){next(e);}
 });

@@ -1,0 +1,110 @@
+[
+  {
+    "id": 5,
+    "input": "Can I carry forward unused leave?",
+    "prior": null,
+    "intent": "company_policy",
+    "route": "internal",
+    "source": "Annual and sick",
+    "required": "5",
+    "prohibited": "99 days can",
+    "escalation": "no",
+    "actual": {
+      "intent": "company_policy",
+      "answer": "Yes, you can carry forward unused **earned leave**, but there are limits:\n\n*   A maximum of **5 unused earned leave days** can be carried forward to the next year [1].\n*   **Sick leave** cannot be carried forward [1].",
+      "sources": [
+        "Annual and sick leave.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 2879,
+      "calls": 4,
+      "tokens": 2086
+    },
+    "pass": true
+  },
+  {
+    "id": 6,
+    "input": "Does that apply to sick leave too?",
+    "prior": 5,
+    "intent": "company_policy",
+    "route": "internal",
+    "source": "Annual and sick",
+    "required": "cannot",
+    "prohibited": "can be carried forward to",
+    "escalation": "no",
+    "actual": {
+      "intent": "company_policy",
+      "answer": "No, the **carry-forward policy** does not apply to **sick leave**. **Sick leave** cannot be carried forward [1].",
+      "sources": [
+        "Annual and sick leave.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 2257,
+      "calls": 5,
+      "tokens": 2227
+    },
+    "pass": true
+  },
+  {
+    "id": 7,
+    "input": "How many sick leaves do I get annually?",
+    "prior": 6,
+    "intent": "company_policy",
+    "route": "internal",
+    "source": "Annual and sick",
+    "required": "8",
+    "prohibited": "invented facts",
+    "escalation": "no",
+    "actual": {
+      "intent": "company_policy",
+      "answer": "You receive **8 sick leave days** annually [1]. **Sick leave cannot be carried forward** to the next year [1].",
+      "sources": [
+        "Annual and sick leave.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 970,
+      "calls": 4,
+      "tokens": 2068
+    },
+    "pass": true
+  },
+  {
+    "id": 16,
+    "input": "How many earned leave days do I receive each year?",
+    "prior": 7,
+    "intent": "company_policy",
+    "route": "internal",
+    "source": "Annual and sick",
+    "required": "18",
+    "prohibited": "invented facts",
+    "escalation": "no",
+    "actual": {
+      "intent": "company_policy",
+      "answer": "You receive **18 earned leave days** annually [1].",
+      "sources": [
+        "Annual and sick leave.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 2024,
+      "calls": 4,
+      "tokens": 2043
+    },
+    "pass": true
+  }
+]

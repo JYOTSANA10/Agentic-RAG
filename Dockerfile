@@ -58,6 +58,7 @@ EXPOSE 3001
 #   2. Auto-create admin from ADMIN_EMAIL / ADMIN_PASSWORD env vars
 #   3. Start the app
 CMD ["sh", "-c", "\
+  node /app/packages/backend/scripts/storage.cjs && \
   cp /app/current-schema.prisma /app/packages/backend/prisma/schema.prisma && \
   node /app/packages/backend/scripts/prepare-db.mjs && \
   /app/node_modules/.bin/prisma db push --schema /app/packages/backend/prisma/schema.prisma && \

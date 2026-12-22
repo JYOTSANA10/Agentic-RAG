@@ -49,6 +49,7 @@ let db: string;
 let code = '';
 const http = globalThis.fetch;
 beforeAll(async () => {
+  vi.stubEnv('SIGNUP_DOMAIN','example.org');
   vi.stubEnv('JWT_SECRET', randomUUID());
   vi.stubEnv('RESEND_API_KEY', 'fixture');
   vi.stubEnv('OTP_FROM', 'test@example.org');
@@ -58,6 +59,7 @@ beforeAll(async () => {
     return new Response('{}');
   }));
   db = (await import('../services/prisma') as any).db;
+  vi.stubEnv('SENTINEL_DB_URL', 'file:' + db);
   const schema = resolve(__dirname, '../../prisma/schema.prisma');
   const sql = execFileSync(process.execPath, [require.resolve('prisma'), 'migrate', 'diff',
     '--from-empty', '--to-schema-datamodel', schema, '--script'], { encoding: 'utf8' });
@@ -119,9 +121,26 @@ it('verifies email, checks a sourced follow-up, records feedback and resolves a 
   const queue = await (await send('/tickets/queue/all', undefined, adminToken)).json();
   expect(queue.tickets).toHaveLength(1);
   const update = '/tickets/' + ticket.id + '/status';
+  expect((await send(update, { status:'resolved',resolution:'Too soon' }, adminToken, 'PATCH')).status).toBe(409);
   expect((await send(update, { assignee: admin.id, status: 'in_progress' }, adminToken, 'PATCH')).status).toBe(200);
   expect((await send(update, { status: 'resolved', resolution: 'VPN restored' }, adminToken, 'PATCH')).status).toBe(200);
   expect((await (await send('/tickets', undefined, token)).json()).tickets[0].resolution).toBe('VPN restored');
+  const activity='/tickets/'+ticket.id+'/activity';
+  expect((await send(activity,{type:'rate',rating:'helpful'},token)).status).toBe(204);
+  expect((await send(activity,{type:'reopen'},adminToken)).status).toBe(404);
+  expect((await send(activity,{type:'reopen'},token)).status).toBe(204);
+  expect((await send(activity,{type:'reopen'},token)).status).toBe(409);
+  expect((await send('/chat/conversations/'+conversationId,{pinned:true,title:'VPN'},adminToken,'PATCH')).status).toBe(404);
+  expect((await send('/chat/conversations/'+conversationId,{pinned:true,title:'VPN'},token,'PATCH')).status).toBe(204);
+  expect((await send('/auth/login',{email:form.email,password:'invalid'})).status).toBe(401);
+  expect((await send('/auth/reset/code',{email:form.email})).status).toBe(202);
+  const reset={email:form.email,password:randomUUID(),code};
+  expect((await send('/auth/reset',reset)).status).toBe(204);
+  expect((await send('/auth/reset',reset)).status).toBe(400);
+  expect((await send('/auth/me',undefined,token)).status).toBe(401);
+  const fresh=await (await send('/auth/login',reset)).json();
+  expect((await send('/auth/profile',{name:'Updated',current:reset.password,password:randomUUID()},fresh.token,'PATCH')).status).toBe(204);
+  expect((await send('/auth/me',undefined,fresh.token)).status).toBe(401);
 });
 
 it('expires codes, limits attempts and prevents rapid resend', async () => {

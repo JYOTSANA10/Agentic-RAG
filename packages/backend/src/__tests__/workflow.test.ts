@@ -167,7 +167,7 @@ describe('Web Search Node', () => {
     vi.mocked(searchWeb).mockResolvedValueOnce([
       { title: 'Teams Status', content: 'Teams is experiencing issues.', url: 'https://status.microsoft.com', score: 0.9 },
     ]);
-    const state = createInitialState('Microsoft Teams outage', true);
+    const state = createInitialState('Microsoft Teams troubleshooting', true);
     const result = await webSearchNode(state);
     expect(result.webResults).toHaveLength(1);
     expect(result.webResults![0].url).toBe('https://status.microsoft.com');
