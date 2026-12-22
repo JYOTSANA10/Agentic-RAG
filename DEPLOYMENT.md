@@ -6,6 +6,8 @@ This release candidate has been tested locally. Production changes need separate
 
 If SENTINEL_DB_URL is unset or file:./dev.db, the container uses /app/packages/backend/prisma/dev.db. Without a disk this is temporary storage. A new container can start with an empty database. Export records you need before deploying. Never rely on this mode for durable accounts, chats or tickets. Explicit absolute paths still require a mount on Render. If the default location is mounted, missing-file protection applies there too.
 
+For public experiments leave SIGNUP_DOMAIN blank and configure RESEND_API_KEY and OTP_FROM on Render. Every verified user can query shared guides. Set an exact domain or closed before loading private content.
+
 ## Preserve existing data
 
 1. Stop writes. Record the deployed revision, actual SQLite path, document namespace, index, embedding model and counts by entity. Securely back up the closed database with any journal, WAL and SHM files, source documents and corresponding vector data. Verify a restore on a separate machine or path. If the live disk is ephemeral, export before restarting or redeploying. See [Render disk behavior](https://render.com/docs/disks).

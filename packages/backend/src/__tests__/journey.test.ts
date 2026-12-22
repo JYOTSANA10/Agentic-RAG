@@ -180,3 +180,42 @@ it('limits total model calls and estimated context', () => {
   for (let i = 0; i < 8; i++) run.reserve('hello', 100);
   expect(() => run.reserve('hello', 100)).toThrow();
 });
+
+it('accepts personal email only after a valid single-use signup code in the shared experiment', async () => {
+  vi.stubEnv('SIGNUP_DOMAIN', '');
+  const form = { email: 'Personal@Example.net', name: 'Guest', password: randomUUID() };
+  try {
+    expect((await send('/auth/register', form)).status).toBe(400);
+    expect((await send('/auth/register/code', { email: form.email })).status).toBe(202);
+    const signupCode = code;
+    expect((await send('/auth/register', { ...form, code: '000000' })).status).toBe(400);
+    const where = { email: form.email.toLowerCase() };
+    expect(await prisma.user.findUnique({ where })).toBeNull();
+    vi.stubEnv('SIGNUP_DOMAIN', undefined);
+    const registered = await send('/auth/register', { ...form, code: signupCode });
+    expect(registered.status).toBe(201);
+    expect((await registered.json()).user.role).toBe('employee');
+    expect((await send('/auth/register', { ...form, code: signupCode })).status).toBe(400);
+    expect(await prisma.user.count({ where })).toBe(1);
+  } finally {
+    vi.stubEnv('SIGNUP_DOMAIN', 'example.org');
+  }
+});
+
+it('enforces restricted and closed enrollment before sending and when consuming a code', async () => {
+  const form = { email: 'other@example.net', name: 'Guest', password: randomUUID() };
+  try {
+    vi.stubEnv('SIGNUP_DOMAIN', '');
+    expect((await send('/auth/register/code', { email: form.email })).status).toBe(202);
+    const signupCode = code;
+    const calls = vi.mocked(globalThis.fetch).mock.calls.length;
+    for (const domain of ['example.org', 'closed']) {
+      vi.stubEnv('SIGNUP_DOMAIN', domain);
+      expect((await send('/auth/register/code', { email: form.email })).status).toBe(403);
+      expect((await send('/auth/register', { ...form, code: signupCode })).status).toBe(403);
+    }
+    expect(vi.mocked(globalThis.fetch).mock.calls.length).toBe(calls);
+  } finally {
+    vi.stubEnv('SIGNUP_DOMAIN', 'example.org');
+  }
+});

@@ -11,14 +11,21 @@ export const authRouter = Router();
 
 const emailSchema = z.string().trim().max(254).email().toLowerCase();
 
-const allowed = (email:string) => demo || (!!process.env.SIGNUP_DOMAIN && email.split('@')[1] === process.env.SIGNUP_DOMAIN.trim().toLowerCase());
+function registrationError(email: string) {
+  if (demo) return;
+  const domain = process.env.SIGNUP_DOMAIN?.trim().toLowerCase();
+  if (!domain) return;
+  if (domain === 'closed') return 'Registration is closed. Ask the workspace administrator to enable sign-up.';
+  if (email.split('@')[1] !== domain) return 'Use an approved work email or ask the workspace administrator for access.';
+}
 const passwordSchema = z.string().min(8).refine(p=>Buffer.byteLength(p)<=72);
 authRouter.post(['/register/code','/reset/code'], async (req, res) => {
   const parsed = emailSchema.safeParse(req.body?.email);
   if (!parsed.success) { res.status(400).json({ error: 'Enter a valid email.' }); return; }
   try {
     const reset = req.path === '/reset/code';
-    if (!reset && !allowed(parsed.data)) {res.status(400).json({error:'Registration requires an approved work email. Contact IT.'});return;}
+    const error = !reset && registrationError(parsed.data);
+    if (error) { res.status(403).json({ error }); return; }
     if (!await requestCode(parsed.data, reset ? 'reset' : 'signup')) {
       res.status(429).json({ error: 'Wait one minute before requesting another code.' }); return;
     }
@@ -43,7 +50,9 @@ const LoginSchema = z.object({
 authRouter.post('/register', async (req: Request, res: Response) => {
   try {
     const { email, password, name, code } = RegisterSchema.parse(req.body);
-    if (!allowed(email) || !consumeCode(email, code)) {
+    const error = registrationError(email);
+    if (error) { res.status(403).json({ error }); return; }
+    if (!consumeCode(email, code)) {
       res.status(400).json({ error: 'Invalid or expired code. Request a new code after five attempts.' }); return;
     }
     const existing = await prisma.user.findUnique({ where: { email } });

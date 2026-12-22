@@ -37,7 +37,7 @@ export default function Account({profile=false}:{profile?:boolean}) {
       <h1 className="text-2xl font-semibold">{profile?'Profile settings':'Reset password'}</h1>
       {profile?<><p>{user?.email}</p><label className="block">Display name<input className="field" required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
         <label className="block">Current password<input className="field" required type={show?'text':'password'} autoComplete="current-password" value={current} onChange={e=>setCurrent(e.target.value)}/></label></>:
-        <label className="block">Work email<input className="field" type="email" required disabled={sent} value={email} onChange={e=>setEmail(e.target.value)}/></label>}
+        <label className="block">Email<input className="field" type="email" required disabled={sent} value={email} onChange={e=>setEmail(e.target.value)}/></label>}
       {sent&&<><label className="block">Verification code<input className="field" autoComplete="one-time-code" pattern="[0-9]{6}" required value={code} onChange={e=>setCode(e.target.value)}/></label>
         <button className="quiet" disabled={busy} type="button" onClick={()=>submit(true)}>Resend code</button></>}
       {(profile||sent)&&<><label className="block">New password {profile?'(optional)':''}<input className="field" required={!profile} type={show?'text':'password'} autoComplete="new-password" minLength={8} value={password} onChange={e=>setPassword(e.target.value)}/></label>

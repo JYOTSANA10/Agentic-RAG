@@ -87,15 +87,15 @@ export default function LoginPage() {
 
             <form onChange={()=>setError('')} onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">Work Email</label>
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">Email</label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    aria-label="Work Email" autoComplete="email" type="email"
+                    aria-label="Email" autoComplete="email" type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@company.com"
+                    placeholder="you@example.com"
                     className="w-full bg-slate-950/70 border border-slate-800 hover:border-slate-700 focus:border-cyan-400/70 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all"
                   />
                 </div>

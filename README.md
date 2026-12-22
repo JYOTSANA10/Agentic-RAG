@@ -16,6 +16,10 @@ React and Vite serve the employee and admin screens. Express authenticates reque
 
 The workflow budgets up to eight model calls, estimates against 15,000 tokens and signals cancellation after 30 seconds. These are per-run controls. In-flight work and provider billing can exceed estimates.
 
+## Registration
+
+Anyone with a verified email can join the default experiment and query all shared guides. Use sample content only. For a private workspace, configure SIGNUP_DOMAIN before starting. On Render set RESEND_API_KEY and OTP_FROM in the service environment. Local .env changes do not configure Render. Use a verified sender authorized to deliver to your intended recipients.
+
 ## Local setup in PowerShell
 
 Use Node.js 22+ with npm (tested on Node 24). Run from the repository root. For existing data, **back up before schema changes** using [the upgrade procedure](DEPLOYMENT.md).
@@ -33,7 +37,7 @@ Edit the backend .env before starting. Keep secrets out of the browser and Git.
 | SENTINEL_DB_URL | SQLite file URL. Local default file:./dev.db resolves under packages/backend/prisma. DATABASE_URL does not select the file. |
 | SENTINEL_DEMO | Set true only for a separate demo file as described below |
 | ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_NAME | Optional first admin. Use a strong password and remove bootstrap credentials after creation. Existing accounts are left unchanged. |
-| SIGNUP_DOMAIN | Exact permitted email domain without @. Private registration stays closed when blank. Demo mode allows any domain. |
+| SIGNUP_DOMAIN | Blank or unset allows anyone who verifies their email to join the shared experiment. Set an exact domain without @ to restrict access, or closed to disable enrollment. Demo mode accepts all domains. |
 | RESEND_API_KEY, OTP_FROM | Resend key and verified sender for registration and recovery. Codes are never printed. OTP_LOCAL has been removed. |
 | GROQ_API_KEY, GROQ_MODEL | Key and an available chat model for AI responses |
 | PINECONE_API_KEY, PINECONE_INDEX_NAME, PINECONE_NAMESPACE | Private library requires a 384-dimensional cosine index. Keep namespace paired with its database. |
