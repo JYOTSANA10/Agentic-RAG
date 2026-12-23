@@ -46,6 +46,28 @@ const GREETING_PATTERNS = /^(hi+|hello+|hey+|good\s*(morning|afternoon|evening|n
 const FAREWELL_PATTERNS = /^(bye+|goodbye+|see\s*you|take\s*care|farewell|thanks+\s*(bye)?|thank\s*you\s*(bye)?|cheers)\b/i;
 const CHITCHAT_PATTERNS = /^(how\s*are\s*you|what('s|\s+is)\s*up|how\s*do\s*you\s*do|what\s*can\s*you\s*do|tell\s*me\s*a\s*joke|what\s+are\s+you|who\s+are\s+you)/i;
 
+// A sign-in prompt the employee did not start can mean a stolen password.
+// Never let a model improvise this answer from setup guides that say "approve".
+const SIGN_IN_PROMPT = /\b(?:duo|mfa|2fa|two-factor|multi-?factor|authenticator|sign-?in|log-?in|verification|approval)\b[^.?!]{0,40}\b(?:prompts?|push(?:es)?|requests?|notifications?|alerts?|codes?)\b/i;
+const NOT_STARTED = /\b(?:unexpected|unknown|unrecogni[sz]ed|unfamiliar|unsolicited|suspicious|strange|random)\b(?! error)|\b(?:did\s?n[o'’]?t|did not|never|have\s?n['’]?t|have not|was\s?n['’]?t|was not|not)\s+(?:\w+\s+)?(?:request(?:ed)?|initiated?|start(?:ed)?|trigger(?:ed)?|ask(?:ed)? for|me\b|trying to (?:sign|log) ?in|(?:sign|log)(?:ged|ging|ning)? ?in)/i;
+export function unsolicitedPrompt(question: string) {
+  return SIGN_IN_PROMPT.test(question) && NOT_STARTED.test(question);
+}
+
+export async function promptSafetyNode(state: AgentState): Promise<Partial<AgentState>> {
+  const start = Date.now();
+  const found = await retrieverNode({ ...state, rewrittenQuery: 'Approve only MFA prompts you initiate. Report unknown prompts.' });
+  const guide = found.documents?.find(d => /\b(?:duo|mfa|multi-factor)\b/i.test(d.excerpt) && /\breport\b/i.test(d.excerpt) &&
+    /only prompts you initiate|(?:unknown|unexpected|unrecogni[sz]ed) (?:\w+ )?(?:prompts?|requests?)/i.test(d.excerpt));
+  return {
+    answer: '**Do not approve it or share any code.** Approve only prompts you started yourself, and report this one to IT immediately.' +
+      (guide ? ' [1]' : '') + '\n\nIf you already approved it, tell IT right away.',
+    documents: guide ? [guide] : [], webResults: [], sourceType: guide ? 'internal' : 'none',
+    needsEscalation: !guide, escalationPriority: guide ? null : 'P2',
+    trace: addTrace({ ...state, trace: found.trace ?? state.trace }, 'Prompt Safety', 'Fixed guidance for a sign-in prompt the user did not start', 'done', start),
+  };
+}
+
 export async function intentClassifierNode(state: AgentState): Promise<Partial<AgentState>> {
   const start = Date.now();
   const q = state.question.trim();
@@ -62,6 +84,15 @@ export async function intentClassifierNode(state: AgentState): Promise<Partial<A
     return {
       intent: 'general_conversation',
       trace: addTrace(state, 'Intent Classifier', 'Intent: General Conversation (keyword match)', 'done', start),
+    };
+  }
+
+  if (unsolicitedPrompt(q)) {
+    const run = current.getStore();
+    if (run) run.intent = 'it_support';
+    return {
+      intent: 'it_support',
+      trace: addTrace(state, 'Intent Classifier', 'Intent: it_support (unsolicited sign-in prompt)', 'done', start),
     };
   }
 

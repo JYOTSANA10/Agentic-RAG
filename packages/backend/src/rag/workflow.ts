@@ -3,6 +3,8 @@ import { StateGraph, END } from '@langchain/langgraph';
 import { createInitialState, type AgentState } from './state';
 import {
   intentClassifierNode,
+  promptSafetyNode,
+  unsolicitedPrompt,
   directResponseNode,
   routerNode,
   retrieverNode,
@@ -19,6 +21,7 @@ import {
 
 /** After intent classification: direct response or retrieval path */
 export function afterIntent(state: AgentState): string {
+  if (unsolicitedPrompt(state.question)) return 'prompt_safety';
   const { intent } = state;
   if (intent === 'greeting' || intent === 'general_conversation' || intent === 'unknown') {
     return 'direct_response';
@@ -83,6 +86,7 @@ function buildGraph() {
   // Register nodes
   graph.addNode('classify_intent', intentClassifierNode);
   graph.addNode('direct_response', directResponseNode);
+  graph.addNode('prompt_safety', promptSafetyNode);
   graph.addNode('router', routerNode);
   graph.addNode('retrieve', retrieverNode);
   graph.addNode('grade_docs', graderNode);
@@ -99,6 +103,7 @@ function buildGraph() {
   // Intent → route decision
   graph.addConditionalEdges('classify_intent', afterIntent, {
     direct_response: 'direct_response',
+    prompt_safety: 'prompt_safety',
     fallback: 'fallback',
     router: 'router',
     web_search: 'web_search',
@@ -106,6 +111,7 @@ function buildGraph() {
 
   // Direct response → END (no retrieval for greetings/chitchat)
   graph.addEdge('direct_response', END);
+  graph.addEdge('prompt_safety', END);
 
   // Internal retrieval path
   graph.addEdge('router', 'retrieve');

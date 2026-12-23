@@ -24,12 +24,16 @@ function getGroq(): Groq {
 export function getChatModel(temperature = 0.2, max = 800) {
   const client = getGroq();
   const model = process.env.GROQ_MODEL || 'qwen/qwen3.8-27b';
+  // GPT-OSS ignores /nothink and its hidden reasoning counts toward max_tokens.
+  // Without headroom, short checks can return an empty reply. Answers keep the
+  // default effort because low effort tends to drop inline citation markers.
+  const reasons = model.startsWith('openai/gpt-oss');
 
   return {
     invoke: async (prompt: string): Promise<{ content: string }> => {
       try {
         const run = current.getStore() ?? new Run();
-        const { estimate, limit } = run.reserve(prompt, max);
+        const { estimate, limit } = run.reserve(prompt, reasons ? max + 512 : max);
         const response = await client.chat.completions.create({
           model,
           messages: [
@@ -38,6 +42,7 @@ export function getChatModel(temperature = 0.2, max = 800) {
           ],
           temperature: Math.max(0.01, temperature),
           max_tokens: limit,
+          ...(reasons && max <= 128 ? { reasoning_effort: 'low' as const } : {}),
         }, { signal: run.signal });
         run.inputTokens += response.usage?.prompt_tokens ?? estimate;
         run.outputTokens += response.usage?.completion_tokens ?? limit;
@@ -49,7 +54,7 @@ export function getChatModel(temperature = 0.2, max = 800) {
         return { content };
       } catch (err: any) {
         const run=current.getStore();
-        if(run) run.reason = err.status===429 ? 'rate_limit' : err.message==='Workflow budget reached' ? 'budget' : err.status ? 'model_http_'+err.status : 'model_unavailable';
+        if(run) run.reason = err.status===429 ? 'rate_limit' : err.message==='Workflow budget reached' ? 'budget' : err.status ? 'model_http_'+err.status : err.message==='No model output' ? 'model_empty' : 'model_unavailable';
         throw new Error('Model unavailable or request limit reached');
       }
     },

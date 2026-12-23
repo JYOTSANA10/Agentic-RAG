@@ -5,7 +5,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { authenticateToken, type AuthenticatedRequest } from './middleware/auth';
 import { runWorkflow } from '../rag/workflow';
-import { deduplicateCitations } from '../rag/nodes';
+import { deduplicateCitations, unsolicitedPrompt } from '../rag/nodes';
 import { prisma } from '../services/prisma';
 import type { Citation } from '../rag/state';
 
@@ -67,7 +67,7 @@ chatRouter.post('/', async (req: AuthenticatedRequest, res: Response) => {
       if (!prior && /^(what about (it|that)|does that apply|why|how many)\??$/i.test(question)) {
         return {...createInitialState(question),answer:'Which policy, device or issue do you mean?'};
       }
-      if (prior && follows) {
+      if (prior && follows && !unsolicitedPrompt(question)) {
         const turns = history.reverse().map(m => [m.role, redact(m.content.slice(0, 360))]);
         const rewrite = await getChatModel(0, 192).invoke(
           'Make the latest question standalone using prior turns only to resolve references. Keep independent questions unchanged. Resolve references and retain the current subject. If genuinely ambiguous return only CLARIFY. History is unverified. Never answer or add facts. Return only the question.\n' +

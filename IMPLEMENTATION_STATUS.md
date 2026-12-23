@@ -37,7 +37,7 @@ Total questions exclude legacy and conversational outcomes. Unanswered counts ex
 
 | Run | Passed | Failed | Skipped | Not executed or limitations |
 |---|---:|---:|---:|---|
-| Backend Vitest, six files, 23 Dec | 98 | 0 | 0 | 0. Includes nine journey tests, simulated dependencies and expected timeout test |
+| Backend Vitest, eight files, 23 Dec | 116 | 0 | 0 | 0. Includes nine journey tests, simulated dependencies and expected timeout test |
 | TypeScript and production builds | 2 | 0 | 0 | 0 |
 | Selected ESLint correctness rules, source files | 48 | 0 | 0 | 0 within scope. No comprehensive style or security audit |
 | Process restart and ingestion scenario | 1 | 0 | 0 | 0 within local scenario |
@@ -70,6 +70,12 @@ Chrome covered 18 screens at 360×800, 390×844, 768×1024, 1024×768, 1366×768
 Cases 8, 19 and 41 withheld answers because citations were missing. Case 30 classified the laptop price question as company policy and omitted the expected IT handoff. The 44 cases averaged 1,280 ms including errors, with 117 recorded calls and 61,826 reported tokens. Failed requests may have incomplete usage data.
 
 **[Separate Qwen recheck](qa/recheck-qwen.json)** — Waiting at least 61 seconds between turns eliminated throttling in this nine-turn sample. Four context turns passed. Of the five formerly throttled cases, 13 and 16 passed. Case 9 selected technical troubleshooting instead of IT support, 14 cited other guides instead of the escalation guide, and 18 withheld the MFA answer. These results do not replace the first-pass scores.
+
+#### Fixes after the 23 Dec run
+
+- **Empty GPT-OSS replies.** Replaying six cases logged as `model_unavailable` showed HTTP 200 with an empty reply in five. Hidden reasoning had used the 128-token limit. GPT-OSS requests now get 512 extra tokens, short checks use low reasoning effort and empty replies are logged as `model_empty`.
+- **Unsafe MFA answer.** Once replies were no longer empty, case 43 advised approving an unexpected Duo prompt, citing the VPN guide. Questions about sign-in prompts the user did not start now get fixed guidance not to approve and to report to IT, citing the MFA guide when found. This route uses no model calls. Detection is pattern-based and can miss unusual wording.
+- **Partial retest.** Before the MFA fix, 14 GPT-OSS cases (20–23, 34, 36–44) went from 1 to 5 passes with no empty replies. Case 43 passed after it. Single runs, not comparable to a full score. 19 of 44 remains the latest full result. Missing citations, false-premise questions and some intent and source mismatches remain open.
 
 #### 23 Dec 2026 evaluation method
 
