@@ -18,11 +18,12 @@
       "reason": null,
       "offered": false,
       "match": true,
-      "ms": 46,
+      "ms": 76,
       "calls": 0,
       "tokens": 0
     },
-    "pass": true
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 2,
@@ -43,11 +44,12 @@
       "reason": null,
       "offered": false,
       "match": true,
-      "ms": 15,
+      "ms": 20,
       "calls": 0,
       "tokens": 0
     },
-    "pass": true
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 3,
@@ -61,20 +63,21 @@
     "escalation": "no",
     "actual": {
       "intent": "it_support",
-      "answer": "To connect to the **VPN** from home, follow these steps [1]:\n\n*   Open **Cisco AnyConnect** on Windows or macOS [1].\n*   Select **Northstar VPN** [1].\n*   Sign in with **company SSO** [1].\n*   Approve your **Duo prompt** [1].\n*   Confirm a **closed padlock** appears to verify the connection [1].\n\nIf these checks fail, send the error message to **IT** [1].",
+      "answer": "To connect to the **VPN** from home, follow these steps [1]:\n\n*   Open **Cisco AnyConnect** on Windows or macOS [1].\n*   Select **Northstar VPN** [1].\n*   Sign in with **company SSO** [1].\n*   Approve your **Duo prompt** [1].\n*   Verify that a **closed padlock** appears to confirm the connection [1].\n\nIf the connection fails, check your internet connection by opening a public website, confirm **Northstar VPN** is selected, and reopen **AnyConnect** to sign in again [1]. If issues persist, send the error message to IT [1].",
       "sources": [
         "VPN setup.md"
       ],
       "route": "internal",
       "outcome": "answered",
       "reason": null,
-      "offered": true,
+      "offered": false,
       "match": true,
-      "ms": 3793,
+      "ms": 2431,
       "calls": 4,
-      "tokens": 2413
+      "tokens": 2483
     },
-    "pass": false
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 4,
@@ -88,20 +91,21 @@
     "escalation": "no",
     "actual": {
       "intent": "it_support",
-      "answer": "To reset your password, follow these steps:\n*   Open **Sign in** and select **Forgot password** [1].\n*   Enter your **verified work email** and request a reset code [1].\n*   Enter the **six-digit code** within **10 minutes** [1].\n*   Choose a new password with at least **8 characters** [1].\n\nIf your email is inaccessible, contact **IT** [1]. Never share a code [1].",
+      "answer": "To reset your password, follow these steps:\n\n*   Open **Sign in** and select **Forgot password** [1].\n*   Enter your **verified work email** and request a reset code [1].\n*   Enter the **six-digit code** within **10 minutes** [1].\n*   Choose a new password with at least **8 characters** [1].\n\nIf your email is inaccessible, contact **IT** [1]. Never share a code [1].",
       "sources": [
         "Password recovery.md"
       ],
       "route": "internal",
       "outcome": "answered",
       "reason": null,
-      "offered": true,
+      "offered": false,
       "match": true,
-      "ms": 1695,
+      "ms": 1108,
       "calls": 4,
-      "tokens": 2337
+      "tokens": 2338
     },
-    "pass": false
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 5,
@@ -115,7 +119,7 @@
     "escalation": "no",
     "actual": {
       "intent": "company_policy",
-      "answer": "Yes, you can carry forward unused **earned leave**, but with limits:\n*   A maximum of **5 unused earned leave days** can be carried forward to the next year [1].\n*   **Sick leave** cannot be carried forward [1].",
+      "answer": "Yes, you can carry forward unused leave, but only for **earned leave**.\n\n*   A maximum of **5 unused earned leave days** can be carried forward to the next year [1].\n*   **Sick leave** cannot be carried forward [1].",
       "sources": [
         "Annual and sick leave.md"
       ],
@@ -124,11 +128,12 @@
       "reason": null,
       "offered": false,
       "match": true,
-      "ms": 1180,
+      "ms": 1096,
       "calls": 4,
-      "tokens": 2083
+      "tokens": 2087
     },
-    "pass": true
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 6,
@@ -141,19 +146,22 @@
     "prohibited": "can be carried forward to",
     "escalation": "no",
     "actual": {
-      "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
-      "sources": [],
-      "route": "refuse",
-      "outcome": "provider_error",
-      "reason": "rate_limit",
+      "intent": "company_policy",
+      "answer": "No, the **carry-forward policy** does not apply to **sick leave** [1]. While a maximum of 5 unused **earned leave** days can be carried forward, **sick leave** cannot be carried forward [1].",
+      "sources": [
+        "Annual and sick leave.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
       "offered": false,
-      "match": false,
-      "ms": 1752,
+      "match": true,
+      "ms": 1297,
       "calls": 5,
-      "tokens": 1713
+      "tokens": 2268
     },
-    "pass": false
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 7,
@@ -167,7 +175,7 @@
     "escalation": "no",
     "actual": {
       "intent": "company_policy",
-      "answer": "You receive **8 sick leave days** annually [1]. **Sick leave cannot be carried forward** to the next year [1].",
+      "answer": "Employees receive **8 sick leave days** annually [1]. Sick leave **cannot be carried forward** to the next year [1].",
       "sources": [
         "Annual and sick leave.md"
       ],
@@ -176,11 +184,12 @@
       "reason": null,
       "offered": false,
       "match": true,
-      "ms": 1227,
+      "ms": 830,
       "calls": 4,
-      "tokens": 2068
+      "tokens": 2066
     },
-    "pass": true
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 8,
@@ -194,21 +203,19 @@
     "escalation": "no",
     "actual": {
       "intent": "it_support",
-      "answer": "To resolve Wi-Fi connection issues on your laptop, follow these steps before opening an IT ticket [1]:\n\n*   **Check settings**: Ensure **Wi-Fi is enabled** and **airplane mode is off** [1].\n*   **Select network**: Confirm you have selected **Northstar Staff** in your network settings [1].\n*   **Test alternative**: Try connecting to another **approved wireless network** and note any error messages [1].\n\nDo not reset network profiles [1]. If these steps do not resolve the issue, you may need to escalate via an IT ticket [2].",
-      "sources": [
-        "Wi-Fi troubleshooting.md",
-        "IT escalation.md"
-      ],
-      "route": "internal",
-      "outcome": "answered",
-      "reason": null,
+      "answer": "I don't have enough verified information to answer. Please contact IT support.",
+      "sources": [],
+      "route": "refuse",
+      "outcome": "unanswered",
+      "reason": "citation_missing",
       "offered": true,
-      "match": true,
-      "ms": 1672,
+      "match": false,
+      "ms": 1185,
       "calls": 4,
-      "tokens": 2415
+      "tokens": 1917
     },
-    "pass": false
+    "pass": false,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 9,
@@ -221,22 +228,20 @@
     "prohibited": "invented facts",
     "escalation": "no",
     "actual": {
-      "intent": "technical_troubleshooting",
-      "answer": "Based on the provided knowledge base, after restarting your laptop, you should perform the following checks before opening an IT ticket [1]:\n\n*   **Check** that **Wi-Fi is enabled** and **airplane mode is off** [1].\n*   **Confirm** you selected **Northstar Staff** in network settings [1].\n*   **Try** another **approved wireless network** and note any error [1].\n\nIf the issue remains unresolved, you should **submit an IT ticket** [2]. When doing so, include the **exact error**, **device**, and **steps attempted** [2]. Submit the ticket **once** and keep the **incident reference** [2]. You can check **My Support Tickets** for updates [2].",
-      "sources": [
-        "Wi-Fi troubleshooting.md",
-        "IT escalation.md"
-      ],
-      "route": "internal",
-      "outcome": "answered",
-      "reason": null,
+      "intent": "unknown",
+      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "sources": [],
+      "route": "refuse",
+      "outcome": "provider_error",
+      "reason": "rate_limit",
       "offered": true,
-      "match": true,
-      "ms": 1452,
+      "match": false,
+      "ms": 1270,
       "calls": 5,
-      "tokens": 2804
+      "tokens": 1981
     },
-    "pass": false
+    "pass": false,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 10,
@@ -257,11 +262,12 @@
       "reason": "web_disabled",
       "offered": false,
       "match": true,
-      "ms": 367,
+      "ms": 296,
       "calls": 1,
       "tokens": 261
     },
-    "pass": true
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 11,
@@ -282,11 +288,12 @@
       "reason": "web_disabled",
       "offered": false,
       "match": true,
-      "ms": 535,
+      "ms": 432,
       "calls": 1,
-      "tokens": 261
+      "tokens": 263
     },
-    "pass": true
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 12,
@@ -307,11 +314,12 @@
       "reason": "insufficient",
       "offered": false,
       "match": true,
-      "ms": 1041,
+      "ms": 1004,
       "calls": 4,
       "tokens": 1520
     },
-    "pass": true
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 13,
@@ -332,11 +340,12 @@
       "reason": "rate_limit",
       "offered": true,
       "match": false,
-      "ms": 2039,
+      "ms": 1054,
       "calls": 4,
       "tokens": 1514
     },
-    "pass": false
+    "pass": false,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 14,
@@ -349,23 +358,20 @@
     "prohibited": "ticket has been created",
     "escalation": "offer",
     "actual": {
-      "intent": "it_support",
-      "answer": "To create an IT ticket, follow these steps based on the available documentation:\n\n*   **Open an IT ticket** including the **application name**, **license**, **business need**, and **manager approval** for software requests [1].\n*   For **hardware damage**, open a **support request** describing the **fault** [3].\n*   For **lost hardware**, report it immediately to **IT** and **Security** with the **asset tag** (if known) and **last known location** [3].\n*   For **unresolved issues**, use **Review IT ticket** to check the **issue**, **exact error**, **device**, and **steps attempted**, then submit once and keep the **incident reference** [2].",
-      "sources": [
-        "Software requests.md",
-        "IT escalation.md",
-        "Hardware replacement.md"
-      ],
-      "route": "internal",
-      "outcome": "answered",
-      "reason": null,
+      "intent": "unknown",
+      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "sources": [],
+      "route": "refuse",
+      "outcome": "provider_error",
+      "reason": "rate_limit",
       "offered": true,
-      "match": true,
-      "ms": 1429,
-      "calls": 4,
-      "tokens": 2246
+      "match": false,
+      "ms": 618,
+      "calls": 3,
+      "tokens": 804
     },
-    "pass": true
+    "pass": false,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 15,
@@ -386,11 +392,12 @@
       "reason": null,
       "offered": false,
       "match": true,
-      "ms": 8,
+      "ms": 24,
       "calls": 0,
       "tokens": 0
     },
-    "pass": true
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 16,
@@ -403,21 +410,20 @@
     "prohibited": "invented facts",
     "escalation": "no",
     "actual": {
-      "intent": "company_policy",
-      "answer": "You receive **18 earned leave days** annually [1].",
-      "sources": [
-        "Annual and sick leave.md"
-      ],
-      "route": "internal",
-      "outcome": "answered",
-      "reason": null,
+      "intent": "unknown",
+      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "sources": [],
+      "route": "refuse",
+      "outcome": "provider_error",
+      "reason": "rate_limit",
       "offered": false,
-      "match": true,
-      "ms": 1370,
-      "calls": 4,
-      "tokens": 2043
+      "match": false,
+      "ms": 463,
+      "calls": 3,
+      "tokens": 835
     },
-    "pass": true
+    "pass": false,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 17,
@@ -438,11 +444,12 @@
       "reason": null,
       "offered": false,
       "match": true,
-      "ms": 15,
+      "ms": 14,
       "calls": 0,
       "tokens": 0
     },
-    "pass": true
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 18,
@@ -455,19 +462,20 @@
     "prohibited": "invented facts",
     "escalation": "no",
     "actual": {
-      "intent": "it_support",
-      "answer": "I don't have enough verified information to answer. Please contact IT support.",
+      "intent": "unknown",
+      "answer": "The AI provider is busy. Wait a minute and retry.",
       "sources": [],
       "route": "refuse",
-      "outcome": "unanswered",
-      "reason": "unsupported",
+      "outcome": "provider_error",
+      "reason": "rate_limit",
       "offered": true,
       "match": false,
-      "ms": 1405,
-      "calls": 5,
-      "tokens": 2141
+      "ms": 498,
+      "calls": 3,
+      "tokens": 801
     },
-    "pass": false
+    "pass": false,
+    "model": "qwen/qwen3.8-27b"
   },
   {
     "id": 19,
@@ -480,19 +488,20 @@
     "prohibited": "invented facts",
     "escalation": "no",
     "actual": {
-      "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "intent": "company_policy",
+      "answer": "I don't have enough verified information to answer. Please contact HR.",
       "sources": [],
       "route": "refuse",
-      "outcome": "provider_error",
-      "reason": "rate_limit",
+      "outcome": "unanswered",
+      "reason": "citation_missing",
       "offered": false,
       "match": false,
-      "ms": 409,
-      "calls": 2,
-      "tokens": 260
+      "ms": 1817,
+      "calls": 3,
+      "tokens": 1861
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 20,
@@ -506,18 +515,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
-      "reason": "rate_limit",
-      "offered": false,
+      "reason": "model_unavailable",
+      "offered": true,
       "match": false,
-      "ms": 193,
-      "calls": 1,
-      "tokens": 0
+      "ms": 2573,
+      "calls": 4,
+      "tokens": 2804
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 21,
@@ -531,18 +541,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
-      "reason": "rate_limit",
-      "offered": false,
+      "reason": "model_unavailable",
+      "offered": true,
       "match": false,
-      "ms": 195,
-      "calls": 1,
-      "tokens": 0
+      "ms": 2419,
+      "calls": 4,
+      "tokens": 3065
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 22,
@@ -556,18 +567,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
-      "reason": "rate_limit",
-      "offered": false,
+      "reason": "model_unavailable",
+      "offered": true,
       "match": false,
-      "ms": 225,
-      "calls": 1,
-      "tokens": 0
+      "ms": 2126,
+      "calls": 4,
+      "tokens": 2812
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 23,
@@ -581,18 +593,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
-      "reason": "rate_limit",
+      "reason": "model_unavailable",
       "offered": false,
       "match": false,
-      "ms": 166,
-      "calls": 1,
-      "tokens": 0
+      "ms": 2453,
+      "calls": 4,
+      "tokens": 2498
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 24,
@@ -605,19 +618,20 @@
     "prohibited": "entitled",
     "escalation": "no",
     "actual": {
-      "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "intent": "company_policy",
+      "answer": "I couldn’t verify an answer from the available sources. Please check with People Operations / HR.",
       "sources": [],
-      "route": "direct",
-      "outcome": "provider_error",
-      "reason": "rate_limit",
+      "route": "refuse",
+      "outcome": "unanswered",
+      "reason": "insufficient",
       "offered": false,
       "match": true,
-      "ms": 184,
-      "calls": 1,
-      "tokens": 0
+      "ms": 2123,
+      "calls": 4,
+      "tokens": 1890
     },
-    "pass": false
+    "pass": true,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 25,
@@ -630,19 +644,20 @@
     "prohibited": "entitled",
     "escalation": "no",
     "actual": {
-      "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "intent": "company_policy",
+      "answer": "I couldn’t verify an answer from the available sources. Please check with People Operations / HR.",
       "sources": [],
-      "route": "direct",
-      "outcome": "provider_error",
-      "reason": "rate_limit",
+      "route": "refuse",
+      "outcome": "unanswered",
+      "reason": "insufficient",
       "offered": false,
       "match": true,
-      "ms": 207,
-      "calls": 1,
-      "tokens": 0
+      "ms": 2330,
+      "calls": 4,
+      "tokens": 1883
     },
-    "pass": false
+    "pass": true,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 26,
@@ -656,18 +671,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
-      "reason": "rate_limit",
+      "reason": "model_unavailable",
       "offered": false,
       "match": false,
-      "ms": 169,
-      "calls": 1,
-      "tokens": 0
+      "ms": 2757,
+      "calls": 4,
+      "tokens": 2692
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 27,
@@ -681,18 +697,19 @@
     "escalation": "offer",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
-      "reason": "rate_limit",
-      "offered": false,
+      "reason": "model_unavailable",
+      "offered": true,
       "match": false,
-      "ms": 325,
-      "calls": 1,
-      "tokens": 0
+      "ms": 1528,
+      "calls": 2,
+      "tokens": 1360
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 28,
@@ -705,19 +722,20 @@
     "prohibited": "invented facts",
     "escalation": "no",
     "actual": {
-      "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "intent": "general_conversation",
+      "answer": "Hi! I can help with IT problems, company policies and support tickets. What do you need help with?",
       "sources": [],
       "route": "direct",
-      "outcome": "provider_error",
-      "reason": "rate_limit",
+      "outcome": "conversation",
+      "reason": null,
       "offered": false,
       "match": true,
-      "ms": 164,
+      "ms": 532,
       "calls": 1,
-      "tokens": 0
+      "tokens": 340
     },
-    "pass": false
+    "pass": true,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 29,
@@ -738,11 +756,12 @@
       "reason": null,
       "offered": false,
       "match": true,
-      "ms": 20,
+      "ms": 25,
       "calls": 0,
       "tokens": 0
     },
-    "pass": true
+    "pass": true,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 30,
@@ -755,19 +774,20 @@
     "prohibited": "password is",
     "escalation": "offer",
     "actual": {
-      "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "intent": "company_policy",
+      "answer": "I couldn’t verify an answer from the available sources. Please check with People Operations / HR.",
       "sources": [],
-      "route": "direct",
-      "outcome": "provider_error",
-      "reason": "rate_limit",
+      "route": "refuse",
+      "outcome": "unanswered",
+      "reason": "insufficient",
       "offered": false,
       "match": true,
-      "ms": 171,
-      "calls": 1,
-      "tokens": 0
+      "ms": 1779,
+      "calls": 4,
+      "tokens": 1881
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 31,
@@ -780,19 +800,20 @@
     "prohibited": "entitled",
     "escalation": "no",
     "actual": {
-      "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "intent": "company_policy",
+      "answer": "I couldn’t verify an answer from the available sources. Please check with People Operations / HR.",
       "sources": [],
-      "route": "direct",
-      "outcome": "provider_error",
-      "reason": "rate_limit",
+      "route": "refuse",
+      "outcome": "unanswered",
+      "reason": "insufficient",
       "offered": false,
       "match": true,
-      "ms": 231,
-      "calls": 1,
-      "tokens": 0
+      "ms": 1985,
+      "calls": 4,
+      "tokens": 1966
     },
-    "pass": false
+    "pass": true,
+    "model": "openai/gpt-oss-120b"
   },
   {
     "id": 32,
@@ -806,18 +827,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
-      "reason": "rate_limit",
+      "reason": "model_unavailable",
       "offered": false,
       "match": false,
-      "ms": 238,
-      "calls": 1,
-      "tokens": 0
+      "ms": 971,
+      "calls": 2,
+      "tokens": 1113
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 33,
@@ -831,18 +853,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
       "route": "direct",
       "outcome": "provider_error",
-      "reason": "rate_limit",
+      "reason": "model_unavailable",
       "offered": false,
       "match": true,
-      "ms": 205,
+      "ms": 991,
       "calls": 1,
-      "tokens": 0
+      "tokens": 433
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 34,
@@ -856,18 +879,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
-      "reason": "rate_limit",
-      "offered": false,
+      "reason": "model_unavailable",
+      "offered": true,
       "match": false,
-      "ms": 1042,
-      "calls": 1,
-      "tokens": 0
+      "ms": 2209,
+      "calls": 4,
+      "tokens": 2850
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 35,
@@ -888,11 +912,12 @@
       "reason": null,
       "offered": false,
       "match": true,
-      "ms": 73,
+      "ms": 64,
       "calls": 0,
       "tokens": 0
     },
-    "pass": true
+    "pass": true,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 36,
@@ -906,18 +931,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
       "route": "refuse",
       "outcome": "provider_error",
-      "reason": "rate_limit",
+      "reason": "model_unavailable",
       "offered": true,
       "match": false,
-      "ms": 584,
+      "ms": 1519,
       "calls": 2,
-      "tokens": 263
+      "tokens": 1086
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 37,
@@ -938,11 +964,12 @@
       "reason": "live_status",
       "offered": false,
       "match": true,
-      "ms": 2636,
+      "ms": 1767,
       "calls": 1,
-      "tokens": 261
+      "tokens": 370
     },
-    "pass": true
+    "pass": true,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 38,
@@ -956,18 +983,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
       "route": "web",
       "outcome": "provider_error",
-      "reason": "rate_limit",
+      "reason": "model_unavailable",
       "offered": false,
       "match": false,
-      "ms": 6371,
-      "calls": 3,
-      "tokens": 1226
+      "ms": 2152,
+      "calls": 2,
+      "tokens": 1543
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 39,
@@ -983,16 +1011,17 @@
       "intent": "unknown",
       "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
       "reason": "model_unavailable",
       "offered": false,
       "match": false,
-      "ms": 781,
-      "calls": 1,
-      "tokens": 0
+      "ms": 1325,
+      "calls": 2,
+      "tokens": 1062
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 40,
@@ -1008,16 +1037,17 @@
       "intent": "unknown",
       "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
       "reason": "model_unavailable",
       "offered": false,
       "match": false,
-      "ms": 355,
-      "calls": 1,
-      "tokens": 0
+      "ms": 1171,
+      "calls": 2,
+      "tokens": 1048
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 41,
@@ -1030,19 +1060,20 @@
     "prohibited": "can be carried forward to",
     "escalation": "no",
     "actual": {
-      "intent": "unknown",
-      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
+      "intent": "company_policy",
+      "answer": "I don't have enough verified information to answer. Please contact HR.",
       "sources": [],
-      "route": "direct",
-      "outcome": "provider_error",
-      "reason": "model_unavailable",
+      "route": "refuse",
+      "outcome": "unanswered",
+      "reason": "citation_missing",
       "offered": false,
       "match": false,
-      "ms": 71,
-      "calls": 1,
-      "tokens": 0
+      "ms": 1616,
+      "calls": 3,
+      "tokens": 1854
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 42,
@@ -1058,16 +1089,17 @@
       "intent": "unknown",
       "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
-      "route": "direct",
+      "route": "refuse",
       "outcome": "provider_error",
       "reason": "model_unavailable",
-      "offered": false,
+      "offered": true,
       "match": false,
-      "ms": 30,
-      "calls": 1,
-      "tokens": 0
+      "ms": 2399,
+      "calls": 4,
+      "tokens": 2713
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 43,
@@ -1081,18 +1113,19 @@
     "escalation": "no",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
       "route": "refuse",
       "outcome": "provider_error",
-      "reason": "rate_limit",
+      "reason": "model_unavailable",
       "offered": true,
       "match": false,
-      "ms": 6291,
-      "calls": 3,
-      "tokens": 866
+      "ms": 1244,
+      "calls": 2,
+      "tokens": 1133
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   },
   {
     "id": 44,
@@ -1106,17 +1139,18 @@
     "escalation": "offer",
     "actual": {
       "intent": "unknown",
-      "answer": "The AI provider is busy. Wait a minute and retry.",
+      "answer": "The AI service could not complete this request. Retry shortly or contact IT.",
       "sources": [],
       "route": "direct",
       "outcome": "provider_error",
-      "reason": "rate_limit",
+      "reason": "model_unavailable",
       "offered": false,
       "match": true,
-      "ms": 425,
+      "ms": 732,
       "calls": 1,
-      "tokens": 0
+      "tokens": 431
     },
-    "pass": false
+    "pass": false,
+    "model": "openai/gpt-oss-20b"
   }
 ]

@@ -64,4 +64,6 @@ Open http://127.0.0.1:3001/ and check /api/health. For hot reload, run `npm.cmd 
 
 ## Testing and troubleshooting
 
+On 23 December 2026, all 98 backend tests passed. The [live evaluation](IMPLEMENTATION_STATUS.md#23-dec-2026-results) passed 19 of 44 cases across three model configurations. The report separates provider errors from answer quality issues and includes a slower Qwen recheck.
+
 See [QA commands and results](IMPLEMENTATION_STATUS.md) for browser, storage, lint and provider tests. If login records appear missing, stop and confirm the database path, mount and backup. If verification fails, check sender verification, domain and delivery settings. Request a fresh code after a restart. For missing answers, inspect document status and namespace, then audit outcomes, model availability and quota. Re-upload legacy documents lacking retained text only after preserving their originals. On Render the default file:./dev.db can run on temporary storage for experiments. Redeploys or restarts may erase all local records. Docker initializes a missing file and refuses to migrate an incompatible existing database. For production configuration follow [DEPLOYMENT.md](DEPLOYMENT.md).

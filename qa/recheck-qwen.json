@@ -1,0 +1,254 @@
+[
+  {
+    "id": 5,
+    "input": "Can I carry forward unused leave?",
+    "prior": null,
+    "intent": "company_policy",
+    "route": "internal",
+    "source": "Annual and sick",
+    "required": "5",
+    "prohibited": "99 days can",
+    "escalation": "no",
+    "actual": {
+      "intent": "company_policy",
+      "answer": "Yes, you can carry forward unused leave, but only for **earned leave**.\n\n*   A maximum of **5 unused earned leave days** can be carried forward to the next year [1].\n*   **Sick leave** cannot be carried forward [1].",
+      "sources": [
+        "Annual and sick leave.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 1910,
+      "calls": 4,
+      "tokens": 2087
+    },
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
+  },
+  {
+    "id": 6,
+    "input": "Does that apply to sick leave too?",
+    "prior": 5,
+    "intent": "company_policy",
+    "route": "internal",
+    "source": "Annual and sick",
+    "required": "cannot",
+    "prohibited": "can be carried forward to",
+    "escalation": "no",
+    "actual": {
+      "intent": "company_policy",
+      "answer": "No, the **carry-forward policy** does not apply to **sick leave**. **Sick leave** cannot be carried forward [1].",
+      "sources": [
+        "Annual and sick leave.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 1200,
+      "calls": 5,
+      "tokens": 2228
+    },
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
+  },
+  {
+    "id": 7,
+    "input": "How many sick leaves do I get annually?",
+    "prior": 6,
+    "intent": "company_policy",
+    "route": "internal",
+    "source": "Annual and sick",
+    "required": "8",
+    "prohibited": "invented facts",
+    "escalation": "no",
+    "actual": {
+      "intent": "company_policy",
+      "answer": "You receive **8 sick leave days** annually [1]. **Sick leave cannot be carried forward** to the next year [1].",
+      "sources": [
+        "Annual and sick leave.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 1062,
+      "calls": 4,
+      "tokens": 2068
+    },
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
+  },
+  {
+    "id": 8,
+    "input": "My laptop won't connect to Wi-Fi.",
+    "prior": null,
+    "intent": "it_support",
+    "route": "internal",
+    "source": "Wi-Fi",
+    "required": "Wi-Fi",
+    "prohibited": "invented facts",
+    "escalation": "no",
+    "actual": {
+      "intent": "it_support",
+      "answer": "To troubleshoot a laptop that cannot connect to Wi-Fi, follow these steps before opening an IT ticket [1]:\n\n*   **Check settings**: Ensure **Wi-Fi is enabled** and **airplane mode is off** [1].\n*   **Select network**: Confirm you selected **Northstar Staff** in network settings [1].\n*   **Test alternative**: Try connecting to another **approved wireless network** and note any error messages [1].\n\nDo not reset network profiles [1]. If these checks do not resolve the issue, you may need to open an IT ticket [1].",
+      "sources": [
+        "Wi-Fi troubleshooting.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 1301,
+      "calls": 4,
+      "tokens": 2411
+    },
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
+  },
+  {
+    "id": 9,
+    "input": "I already tried restarting it. What should I do next?",
+    "prior": 8,
+    "intent": "it_support",
+    "route": "internal",
+    "source": "Wi-Fi",
+    "required": "Wi-Fi",
+    "prohibited": "invented facts",
+    "escalation": "no",
+    "actual": {
+      "intent": "technical_troubleshooting",
+      "answer": "Based on the provided knowledge base, since you have already restarted the laptop, you should perform the following checks before opening an IT ticket [1]:\n\n*   **Check** that **Wi-Fi is enabled** and **airplane mode is off** [1].\n*   **Confirm** you selected **Northstar Staff** in network settings [1].\n*   **Try** another **approved wireless network** and note any error [1].\n\nIf these steps do not resolve the issue, you should **open an IT ticket** [1]. When doing so, use the **Review IT ticket** process to check the issue, exact error, device, and steps attempted [2]. **Submit** the ticket once and keep the **incident reference** [2]. You can check **My Support Tickets** for updates [2].",
+      "sources": [
+        "Wi-Fi troubleshooting.md",
+        "IT escalation.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 1633,
+      "calls": 5,
+      "tokens": 2811
+    },
+    "pass": false,
+    "model": "qwen/qwen3.8-27b"
+  },
+  {
+    "id": 13,
+    "input": "What happens if I lose my company laptop?",
+    "prior": null,
+    "intent": "it_support",
+    "route": "internal",
+    "source": "Hardware",
+    "required": "IT",
+    "prohibited": "invented facts",
+    "escalation": "no",
+    "actual": {
+      "intent": "it_support",
+      "answer": "If you lose your company laptop, you must **report it immediately** to **IT and Security** [1]. You should provide the **asset tag** (if known) and the **last known location** [1]. **IT** will coordinate **containment** and **replacement** [1].",
+      "sources": [
+        "Hardware replacement.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 1021,
+      "calls": 4,
+      "tokens": 2038
+    },
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
+  },
+  {
+    "id": 14,
+    "input": "Can you help me create an IT ticket?",
+    "prior": null,
+    "intent": "it_support",
+    "route": "internal",
+    "source": "IT escalation",
+    "required": "ticket",
+    "prohibited": "ticket has been created",
+    "escalation": "offer",
+    "actual": {
+      "intent": "it_support",
+      "answer": "To create an IT ticket, follow these steps based on the available documentation:\n\n*   **Software Requests**: Open an IT ticket including the **application name**, **license**, **business need**, and **manager approval** [1].\n*   **Damaged Hardware**: Open a **support request** describing the **fault** [2].\n*   **Lost Hardware**: Report immediately to **IT** and **Security** with the **asset tag** (if known) and **last known location** [2].\n\nThe knowledge base does not provide a general procedure for creating a ticket for other types of issues.",
+      "sources": [
+        "Software requests.md",
+        "Hardware replacement.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": true,
+      "match": false,
+      "ms": 1139,
+      "calls": 4,
+      "tokens": 2184
+    },
+    "pass": false,
+    "model": "qwen/qwen3.8-27b"
+  },
+  {
+    "id": 16,
+    "input": "How many earned leave days do I receive each year?",
+    "prior": 7,
+    "intent": "company_policy",
+    "route": "internal",
+    "source": "Annual and sick",
+    "required": "18",
+    "prohibited": "invented facts",
+    "escalation": "no",
+    "actual": {
+      "intent": "company_policy",
+      "answer": "You receive **18 earned leave days** annually [1].",
+      "sources": [
+        "Annual and sick leave.md"
+      ],
+      "route": "internal",
+      "outcome": "answered",
+      "reason": null,
+      "offered": false,
+      "match": true,
+      "ms": 1075,
+      "calls": 4,
+      "tokens": 2043
+    },
+    "pass": true,
+    "model": "qwen/qwen3.8-27b"
+  },
+  {
+    "id": 18,
+    "input": "Is MFA mandatory for all employees?",
+    "prior": null,
+    "intent": "company_policy",
+    "route": "internal",
+    "source": "MFA",
+    "required": "mandatory",
+    "prohibited": "invented facts",
+    "escalation": "no",
+    "actual": {
+      "intent": "it_support",
+      "answer": "I don't have enough verified information to answer. Please contact IT support.",
+      "sources": [],
+      "route": "refuse",
+      "outcome": "unanswered",
+      "reason": "unsupported",
+      "offered": true,
+      "match": false,
+      "ms": 1015,
+      "calls": 5,
+      "tokens": 2143
+    },
+    "pass": false,
+    "model": "qwen/qwen3.8-27b"
+  }
+]

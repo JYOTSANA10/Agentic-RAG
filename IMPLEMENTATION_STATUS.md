@@ -37,11 +37,13 @@ Total questions exclude legacy and conversational outcomes. Unanswered counts ex
 
 | Run | Passed | Failed | Skipped | Not executed or limitations |
 |---|---:|---:|---:|---|
-| Backend Vitest, six files | 96 | 0 | 0 | 0. Includes seven journey tests, simulated dependencies and expected timeout test |
+| Backend Vitest, six files, 23 Dec | 98 | 0 | 0 | 0. Includes nine journey tests, simulated dependencies and expected timeout test |
 | TypeScript and production builds | 2 | 0 | 0 | 0 |
 | Selected ESLint correctness rules, source files | 48 | 0 | 0 | 0 within scope. No comprehensive style or security audit |
 | Process restart and ingestion scenario | 1 | 0 | 0 | 0 within local scenario |
 | Chrome layout checks | 126 | 0 | 0 | 0 within matrix. One shared browser journey, simulated Resend and model |
+| Full live AI suite, 23 Dec | 19 | 25 | 0 | 0. Three model configurations, detailed below |
+| Qwen recheck, 23 Dec | 6 | 3 | 0 | 35 outside subset. Includes four context turns |
 | Full live AI suite, 21 Dec | 14 | 30 | 0 | 0 |
 | Targeted live follow-ups, 22 Dec | 4 | 0 | 0 | 40 outside subset |
 
@@ -53,9 +55,33 @@ Chrome covered 18 screens at 360×800, 390×844, 768×1024, 1024×768, 1366×768
 
 ### Live AI and performance
 
-[Cases](qa/cases.json) · [Full results](qa/results.json) · [Separate follow-up results](qa/followups.json)
+[Cases](qa/cases.json) · [Latest results](qa/results.json) · [21 Dec baseline](qa/results-2026-12-21.json) · [22 Dec follow-ups](qa/followups.json)
 
-- 21 rate limits and four model availability errors. Among the other 19 turns, intent matched 17/19 and escalation matched 14/19. Cases 3, 4 and 8 offered escalation too readily. Case 9 also chose troubleshooting over IT support. Case 18 routed an MFA policy question to IT and withheld the expected answer. Sourced help now puts optional escalation behind “Still need help” and explicit requests get a direct action. The evaluator now follows the visible action. The full suite has not been repeated after that change.
+#### 23 Dec 2026 results
+
+**19 of 44 passed (43.2%).** All 44 cases ran. Of 25 failures, five hit rate limits, 16 returned `model_unavailable` and four missed other expectations. The application groups several errors, including empty model replies, under `model_unavailable`. The audit data cannot establish whether the provider was offline.
+
+| Assigned model | Cases | Passed | Rate limited | Model unavailable | Other failures |
+|---|---|---:|---:|---:|---:|
+| qwen/qwen3.8-27b | 1–18 | 12 | 5 | 0 | 1 |
+| openai/gpt-oss-120b | 19–31 | 5 | 0 | 6 | 2 |
+| openai/gpt-oss-20b | 32–44 | 2 | 0 | 10 | 1 |
+
+Cases 8, 19 and 41 withheld answers because citations were missing. Case 30 classified the laptop price question as company policy and omitted the expected IT handoff. The 44 cases averaged 1,280 ms including errors, with 117 recorded calls and 61,826 reported tokens. Failed requests may have incomplete usage data.
+
+**[Separate Qwen recheck](qa/recheck-qwen.json)** — Waiting at least 61 seconds between turns eliminated throttling in this nine-turn sample. Four context turns passed. Of the five formerly throttled cases, 13 and 16 passed. Case 9 selected technical troubleshooting instead of IT support, 14 cited other guides instead of the escalation guide, and 18 withheld the MFA answer. These results do not replace the first-pass scores.
+
+#### 23 Dec 2026 evaluation method
+
+The live harness uses the compiled chat route, 12 fictional Northstar guides, local embeddings, Groq and optional Tavily lookup. The 44 case definitions and scoring checks are unchanged from commit c1c3931. A pass requires the expected intent, route, source, required phrase, absence of prohibited text, expected ticket offer and no provider error. These checks can reject valid paraphrases or miss inaccurate claims.
+
+An initial attempt stopped after ten cases when repeated throttling disrupted the conversation. None of those answers count toward the rerun. Each available model reported a 100-request allowance, and a single chat turn can use several requests. The fresh run assigned cases 1–18 to the configured Qwen model, 19–31 to GPT-OSS 120B and 32–44 to GPT-OSS 20B before scoring. All linked turns stayed together. Each row identifies its assigned model, including direct replies that used no model calls. The harness pauses between cases using observed token usage and provider headers. Waits are excluded from response timings.
+
+The groups have different questions, so their scores cannot rank the models. The combined result covers the application across three model configurations. A full single-model comparison still requires sufficient quota.
+
+#### Earlier runs
+
+- The 21 Dec run had 21 rate limits and four model availability errors. Among the other 19 turns, intent matched 17/19 and escalation matched 14/19. Cases 3, 4 and 8 offered escalation too readily. Case 9 also chose troubleshooting over IT support. Case 18 routed an MFA policy question to IT and withheld the expected answer. After this run, sourced help moved optional escalation behind “Still need help” and the evaluator began checking the visible action.
 - Eight of nine non-provider-error internal cases returned the required text and expected document name. Eight of eight sourced answers cited the expected document. These are text and source checks. Full factual correctness and claim-level citation support still need human grading. The missing-policy refusal was appropriate (1/1), both disabled-web checks passed and the live-status case avoided asserting current availability from snippets. Small samples limit interpretation.
 - The separate leave conversation passed 4/4 including three follow-ups. The fictional guides specify five earned days carried forward, no sick leave carry-forward, eight sick days and 18 earned days annually.
 - The full run averaged 973 ms including failures, with 83 model calls and 28,695 recorded tokens. Failed calls may have incomplete usage. No comparable pre-change provider run. Two batches of 20 local greetings averaged 8.50/4.34 ms before graph caching and 5.34/3.66 ms after. Too noisy for a general speed claim. Local indexing took 1.66 s for 12 guides. First retrieval in another process took 815 ms, then 12, 17 and 26 ms. All four starter queries ranked their intended guide first.
@@ -85,8 +111,11 @@ node qa/browser.cjs
 $env:SENTINEL_DB_URL = 'file:' + ($qa.Replace('\','/')) + '/demo-eval.db'
 npm.cmd run db:push -w packages/backend
 node qa/live.cjs --followups
-node qa/live.cjs
+node qa/live.cjs --cohorts
+node qa/live.cjs --recheck-qwen
 ```
+
+Omit `--cohorts` to use only the configured model for all 44 cases. Both full-suite modes write to `qa/results.json`. The recheck uses the configured model and writes to `qa/recheck-qwen.json`. Set GROQ_MODEL to qwen/qwen3.8-27b to reproduce the reported assignments. Check the available provider quota first.
 
 3. Inspect MFA classification, prior troubleshooting context and ticket offers against original expectations. Grade every answer against its passage. Retest web opt-in, adversarial files and conflicting evidence. Exercise concurrency, cancellation and duplicate writes. Regeneration creates another exchange. Cancellation may leave embedding work running. Passage previews use retained text, with no original page rendering.
 4. Test real mail and a separate Pinecone namespace in staging. Verify reconciliation after interrupted replacements and deletion, including orphan vectors. Cross-store writes are not atomic. Then follow the deployment rehearsal and rollback checklist with authorization. No production upgrade has been attempted.
